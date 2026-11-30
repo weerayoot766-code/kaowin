@@ -554,7 +554,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v71</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v72</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -2495,6 +2495,7 @@ function lvBind() {
   ["pointerup", "pointercancel", "pointerleave"].forEach(ev => root.addEventListener(ev, end, true));
   root.addEventListener("contextmenu", e => { if (e.target.closest("#lvStop")) e.preventDefault(); });
   document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) setTimeout(watchPull, 800);
     const st = LV.st; if (!st || st.done) return;
     if (document.hidden) { LV.hiddenAt = LV.now(); lvPersist(); return; }
     const g = LV.hiddenAt ? LV.now() - LV.hiddenAt : 0; LV.hiddenAt = 0;
@@ -4588,6 +4589,7 @@ function renderProfile() {
     <div class="small mut" style="margin-bottom:10px">ข้อมูลทุกคนเก็บในเบราว์เซอร์เครื่องนี้ Export เพื่อสำรองหรือย้ายเครื่อง<br><span class="tiny">🔒 แอปนับจำนวนผู้ใช้แบบไม่ระบุตัวตนด้วย Cloudflare Web Analytics — ไม่ใช้คุกกี้ ไม่ส่งชื่อ ข้อมูลการวิ่ง หรือข้อมูลสุขภาพออกจากเครื่อง · ถ้าเข้าร่วมชาเลนจ์ออนไลน์ จะส่งเฉพาะชื่อเล่น (เพศ/รุ่น ถ้าเลือก) และยอดรวมของห้อง</span></div>
     <div class="btns">
       ${isStandalone() ? `<div class="note" style="margin:0">✓ ติดตั้งเป็นแอปแล้ว · ใช้งานออฟไลน์ได้</div>` : `<button class="btn" data-act="install">📲 ติดตั้งแอปลงหน้าจอโฮม</button>`}
+      <button class="btn ghost" data-act="watchSheet">⌚ นาฬิกา Garmin${p.watch && p.watch.code ? " · ผูกแล้ว" : ""}</button>
       <button class="btn ghost" data-act="profiles">สลับ / เพิ่มนักวิ่ง</button>
       <div class="grid2"><button class="btn line" data-act="export">Export</button><button class="btn line" data-act="import">Import</button></div>
       <button class="btn danger" data-act="delProfile">ลบนักวิ่ง “${esc(p.name)}”</button>
@@ -4694,11 +4696,75 @@ function openSession(key) {
     ${logs.length ? `<div class="flabel">ผลที่ส่งแล้ว</div><div class="card" style="padding:4px 14px">${logs.map(l => `<div class="item" data-act="analysis" data-id="${l.id}"><div class="grow small">${l.type === "fit" ? `💃 ${esc(l.time)} · ${(l.fit && l.fit.kcal) || 0} kcal` : `${fmtKm(+l.km)} กม. ${esc(l.time)}`} · RPE ${l.rpe}</div><span class="linkbtn">ดูวิเคราะห์ ›</span></div>`).join("")}</div>` : ""}
     <div class="btns">
       ${s.date === TODAY && RUN_TYPES.includes(v.type) && v.type !== "race" ? `<button class="btn" style="background:#14231a;color:#d9f99d" data-act="live" data-key="${s.key}">▶ วิ่งสดตามนัดนี้</button>` : ""}
+      ${RUN_TYPES.includes(v.type) && v.type !== "race" && s.date >= TODAY ? `<button class="btn line" data-act="watchSend" data-key="${s.key}">⌚ ส่งไปนาฬิกา Garmin</button>` : ""}
       ${s.type === "fit" && FIT_CAT[s.cat] ? `<button class="btn" style="background:linear-gradient(135deg,#ff6b8b,#ff9a5a);color:#fff" data-act="fitGo" data-key="${s.key}">▶ เริ่มเลย (ทำตามท่า)</button>` : ""}
       ${s.type !== "rest" && s.type !== "fit" ? `<button class="btn" data-act="openLog" data-key="${s.key}">ส่งผลซ้อม</button>` : ""}
       ${s.type !== "gym" ? `<button class="btn ghost" data-act="editSession" data-key="${s.key}">แก้นัดนี้</button>` : ""}
       ${s.edited ? `<button class="btn line" data-act="resetSession" data-date="${s.date}">${s.type === "fit" ? "ลบนัดนี้ / คืนค่าตามแผนเดิม" : "คืนค่าตามแผนเดิม"}</button>` : ""}
     </div>`);
+}
+
+/* ---------- นาฬิกา Garmin (แอพ KAOWIN บน Connect IQ) ---------- */
+// ผูกด้วยรหัส 6 หลักที่นาฬิกาแสดง → ส่งโปรแกรมไปนาฬิกา → นาฬิกาส่งผลกลับ แอพนำเข้าเอง
+function watchWorkout(s) {
+  const c = lvDefaults(s), steps = lvSteps(c).map(x => { const o = { k: x.k }; ["dur", "dist", "goal", "lo", "hi", "rep", "of"].forEach(f => { if (x[f]) o[f] = Math.round(x[f]); }); if (x.mode) o.mode = x.mode; return o; });
+  const v = view(s), pr = c.lo && c.hi ? ` @ ${fmtPace(c.lo)}-${fmtPace(c.hi)}` : "";
+  const t = c.type === "tempo" ? `Tempo ${c.tempoMin} min` : c.type === "interval" ? `${c.reps}x${c.by === "m" ? (c.repM >= 1000 ? +(c.repM / 1000).toFixed(1) + "km" : c.repM + "m") : (c.repSec >= 60 && c.repSec % 60 === 0 ? c.repSec / 60 + "min" : c.repSec + "s")}` : `${v.type === "long" ? "Long" : v.type === "quality" ? "Run" : "Easy"} ${c.goalKm ? fmtKm(c.goalKm) + " km" : ""}`.trim();
+  const sub = (c.type === "interval" || c.type === "tempo") ? `WU ${Math.round(c.wu / 60)}' ${c.type === "interval" && c.restSec ? "rest " + (c.restSec >= 60 ? +(c.restSec / 60).toFixed(1) + "'" : c.restSec + "s") + " " : ""}CD ${Math.round(c.cd / 60)}'${pr}` : pr.replace(" @ ", "pace ");
+  return { v: 1, key: s.key, date: s.date, t, sub: sub.trim(), steps };
+}
+function watchSheet(key) {
+  const p = P(), wc = p.watch && p.watch.code;
+  openSheet("⌚ นาฬิกา Garmin", `
+    <p class="small" style="margin-top:0">ใช้กับแอพ <b>KAOWIN</b> บนนาฬิกา Garmin (เช่น Forerunner 165) — ส่งโปรแกรมไปนาฬิกา วิ่งด้วย GPS + หัวใจของนาฬิกา จบแล้วผลวิ่งกลับเข้าแอพนี้เอง</p>
+    <form id="wcF"><label class="f">รหัสบนนาฬิกา (6 หลัก)<input name="code" inputmode="numeric" maxlength="6" pattern="\\d{6}" placeholder="เปิดแอพ KAOWIN บนนาฬิกา ดูบรรทัด CODE" value="${wc || ""}" required></label>
+    <button class="btn block" type="submit">${key ? "บันทึกรหัส แล้วส่งนัดนี้ไปนาฬิกา" : "บันทึกรหัส"}</button></form>
+    ${wc ? `<button class="btn line block" style="margin-top:8px" data-act="watchUnpair">เลิกผูกนาฬิกา</button>` : ""}
+    <div class="tiny mut" style="margin-top:10px">บนนาฬิกา: กด START เริ่มวิ่ง · BACK = ข้ามไปช่วงถัดไป · START อีกครั้ง = พัก/บันทึก</div>`, body => {
+    body.querySelector("#wcF").addEventListener("submit", e => {
+      e.preventDefault(); const v = e.target.elements.code.value.trim();
+      if (!/^\d{6}$/.test(v)) return toast("ใส่รหัส 6 หลักจากนาฬิกา");
+      p.watch = { ...(p.watch || {}), code: v }; save(); closeSheet();
+      if (key) watchSend(key); else toast("ผูกนาฬิกาแล้ว ⌚");
+    });
+  });
+}
+async function watchSend(key) {
+  const p = P(), s = allSessions().find(x => x.key === key);
+  if (!s) return;
+  if (!p.watch || !p.watch.code) return watchSheet(key);
+  const w = watchWorkout(s);
+  toast("กำลังส่งไปนาฬิกา…");
+  try {
+    const r = await fetch(CH_API + "/watch/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: p.watch.code, w }) }).then(r => r.json());
+    if (!r.ok) throw new Error(r.error || "fail");
+    p.watch.sent = { key, at: Date.now() }; save();
+    openSheet("⌚ ส่งไปนาฬิกาแล้ว", `<div class="note" style="margin-top:0"><b>${esc(w.t)}</b>${w.sub ? `<br><span class="small">${esc(w.sub)}</span>` : ""}</div>
+      <p class="small">บนนาฬิกา: เปิดแอพ <b>KAOWIN</b> (มือถือต้องเปิดบลูทูธและแอพ Garmin Connect) — ถ้ายังไม่ขึ้นโปรแกรมใหม่ กดปุ่มลงเพื่อโหลดใหม่ แล้วกด <b>START</b></p>
+      <p class="small mut">วิ่งจบกด START → Save ผลจะกลับเข้าแอพนี้เองเมื่อเปิดแอพครั้งถัดไป และกิจกรรมจะอยู่ใน Garmin Connect ตามปกติ</p>`);
+  } catch (e) { toast("ส่งไม่สำเร็จ — เช็กอินเทอร์เน็ตแล้วลองใหม่"); }
+}
+let watchBusy = false;
+async function watchPull() {
+  const p = P(); if (!p.watch || !p.watch.code || watchBusy || !navigator.onLine) return;
+  watchBusy = true;
+  try {
+    const j = await fetch(`${CH_API}/watch/res?c=${p.watch.code}`).then(r => r.json());
+    const r = j && j.r; if (!r || !r.id) return;
+    const got = p.watch.got || (p.watch.got = []);
+    if (got.includes(r.id) || !(+r.km >= 0.2)) return;
+    got.push(r.id); if (got.length > 30) got.splice(0, got.length - 30);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : TODAY, sec = Math.round(+r.sec || 0);
+    const s = r.key ? allSessions().find(x => x.key === r.key && x.date === date) : null, v = s ? view(s) : null;
+    const type = v && RUN_TYPES.includes(v.type) && v.type !== "race" ? v.type : "easy";
+    const l = { id: Date.now(), date, sessionKey: s ? s.key : null, type, km: Math.round(+r.km * 100) / 100, time: fmtTime(sec), segKm: 0, segTime: "", rpe: type === "quality" ? 7 : type === "long" ? 6 : 4, pain: false,
+      shoe: (s && s.shoe) || "", note: "", env: "out", src: "นาฬิกา Garmin", movingSec: sec };
+    if (+r.hrAvg) l.hrAvg = Math.round(+r.hrAvg);
+    if (+r.hrMax) l.hrMax = Math.round(+r.hrMax);
+    if (/^\d{2}:\d{2}$/.test(r.st || "")) l.startAt = r.st;
+    if (Array.isArray(r.laps) && r.laps.length >= 2) { l.laps = r.laps.map(x => [+x[0], Math.round(+x[1])]).filter(x => x[0] > 0 && x[1] > 0); const full = l.laps.filter(x => x[0] >= 0.99); if (full.length) l.bestPace = Math.min(...full.map(x => x[1])); }
+    save(); toast("⌚ นำเข้าผลวิ่งจากนาฬิกาแล้ว"); commitLog(p, l);
+  } catch (e) {} finally { watchBusy = false; }
 }
 
 function fitSessHtml(s) {
@@ -5487,6 +5553,9 @@ document.addEventListener("click", e => {
   if (act === "editSession") editSession(el.dataset.key);
   if (act === "addDay") editSession("r-" + el.dataset.date, el.dataset.date);
   if (act === "fitGo") fitGo(el.dataset.key);
+  if (act === "watchSend") { closeSheet(); watchSend(el.dataset.key); }
+  if (act === "watchSheet") watchSheet();
+  if (act === "watchUnpair") { delete p.watch; save(); closeSheet(); toast("เลิกผูกนาฬิกาแล้ว"); }
   if (act === "resetSession") { delete p.overrides[el.dataset.date]; save(); closeSheet(); render(); }
   if (act === "meTab") { meTab = el.dataset.v; render(); }
   if (act === "shoeForm") shoeForm(id);
@@ -5700,7 +5769,7 @@ function ownerBtn() { const b = document.getElementById("fabStats"); if (b) b.hi
 document.getElementById("fabStats").addEventListener("click", e => { e.stopPropagation(); statsSheet.mode = ""; statsSheet(); });
 ownerBtn();
 { let n = 0, tm = 0; const v = document.getElementById("appVer"); if (v) v.addEventListener("click", () => { clearTimeout(tm); tm = setTimeout(() => n = 0, 1500); if (++n >= 5) { n = 0; statsSheet.mode = ""; statsSheet(); } }); }
-lvBind(); fitBind(); setTimeout(lvRecover, 600);
+lvBind(); fitBind(); setTimeout(lvRecover, 600); setTimeout(watchPull, 2500);
 try { const m = location.hash.match(/admin=([^&]+)/); if (m) { localStorage.setItem("kaowin.admin", decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname); } } catch (e) {}
 setTimeout(() => { const p = P(); const me = chMonthEnd(p); if (me.length) showAch(me, null); if (CH_API) chSync(p); }, 1200);
 if (DB.profiles.some(p => p.onboarded)) track("active-user");
