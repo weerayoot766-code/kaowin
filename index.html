@@ -554,7 +554,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v72</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v73</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -1059,7 +1059,7 @@ function generate(p) {
         wk.sessions.forEach(s => {
           if (s.type === "race" || s.type === "gym") return;
           const dd = diffDays(s.date, r.date);
-          if (dd > 2 && s.type !== "long") { const cap = r05(Math.max(5, Math.min(8, r.km * 0.6))); if (s.km > cap) Object.assign(s, { km: cap, detail: s.type === "quality" ? s.detail.replace(/รวม [\d.]+ กม\./, `รวม ${fmtKm(cap)} กม.`) : `Easy ${fmtKm(cap)} กม.` }); }
+          if (dd > 2 && s.type !== "long") { const cap = r05(Math.max(5, Math.min(8, r.km * 0.6))); if (s.km > cap) Object.assign(s, { km: cap, detail: s.type === "quality" ? s.detail.replace(/รวม [\d.]+ กม\. มี (.*)$/, (_, w) => `รวม ${fmtKm(cap)} กม. มี ${fitQW(cap, w)}`) : `Easy ${fmtKm(cap)} กม.` }); }
           if (dd > 0 && dd <= 2) Object.assign(s, { type: "easy", km: Math.min(s.km || 4, dd === 1 ? 3 : 5), detail: dd === 1 ? "Easy 3 กม. ขาสด ๆ ก่อนแข่ง" : "Easy สั้น + 4×100 ม.", pace: "easy", racePace: false });
           if (dd < 0 && dd >= -2) { const k = r05(Math.min(s.km || 5, ekm(r) > 15 ? 4 : 6)); Object.assign(s, { type: "easy", km: k, detail: `Recovery ${fmtKm(k)} กม. หลังแข่ง`, pace: "recovery", racePace: false }); }
         });
@@ -1112,15 +1112,34 @@ function trailLong(T, phase, c, wtr) {
 function trailQuality(km, phase, c, k, T) {
   km = r05(km);
   const list = phase === "base" ? TLIB.base : phase === "build" ? TLIB.build : phase === "specific" ? (c === "t4" || c === "t5" ? TLIB.ultra : TLIB.specific) : TLIB.taper;
-  const [w, pk] = list[(k - 1) % list.length], v = T.vFor(km, T.Qf);
+  const [w0, pk] = list[(k - 1) % list.length], w = pk ? fitQW(km, w0) : w0, v = T.vFor(km, T.Qf);
   if (!pk) return { type: "easy", km, detail: `Easy ${fmtKm(km)} กม. + ${w}`, pace: "easy", trail: true, dplus: Math.round(v / 30) * 10 };
   if (pk !== "hill" || T.g < 5) return { type: "quality", km, detail: `รวม ${fmtKm(km)} กม. มี ${w}`, pace: pk === "hill" ? "tempo" : pk };
   return { type: "quality", km, detail: `รวม ${fmtKm(km)} กม. มี ${w}${v ? ` · ขึ้นสะสม ~${fmtVert(v)} ม.` : ""}`, pace: "hill", trail: true, dplus: v };
 }
+// ปรับขนาดงานวันคุณภาพให้พอดีกับระยะรวม — ไม่ให้เกิด "รวม 5 กม. มี 4×2 กม." (ช่วงเร็วอย่างเดียวก็เกินแล้ว)
+// เผื่อวอร์มอัพ+คูลดาวน์ ~2.6 กม. และจ็อกพักระหว่างเที่ยว
+function fitQW(km, w) {
+  const R = km - 2.6 + 0.5, mD = /(\d+)\s*[×x]\s*([\d.]+)\s*(กม|ม)\./.exec(w), mP = /Tempo\s*(\d+)\s*นาที/i.exec(w);
+  if (mD) {
+    const n = +mD[1], d = +mD[2] / (mD[3] === "กม" ? 1 : 1000), rk = d >= 1 ? 0.4 : 0.1, put = t => w.replace(mD[0], t);
+    if (n * d + (n - 1) * rk <= R) return w;
+    if (d >= 2) { const d2 = Math.floor((R - (n - 1) * rk) / n * 2) / 2; if (d2 >= 1) return put(`${n}×${fmtKm(d2)} กม.`); }   // ท่อนยาว: คงจำนวนเที่ยว ย่อระยะ
+    const n2 = Math.floor((R + rk) / (d + rk)); if (n2 >= 3) return put(`${n2}×${mD[2]} ${mD[3]}.`);
+    if (d > 1) { const n1 = Math.floor((R + 0.4) / 1.4); if (n1 >= 3) return put(`${n1}×1 กม.`); }
+    if (d > 0.8) { const n8 = Math.floor((R + 0.3) / 1.1); if (n8 >= 3) return put(`${n8}×800 ม.`); }
+    return put(`${Math.max(3, Math.min(n * d > 0.4 ? 10 : n, Math.floor((R + 0.1) / 0.5)))}×400 ม.`);
+  }
+  if (mP) {
+    const max = Math.max(10, Math.floor((R + 0.3) * 6.5 / 5) * 5);
+    if (+mP[1] > max) return w.replace(mP[0], `Tempo ${max} นาที`);
+  }
+  return w;
+}
 function qualitySession(km, phase, c, k) {
   km = r05(km);
   const list = phase === "base" ? LIB.base : phase === "build" ? LIB.build[c === "5" || c === "10" ? "short" : c] : phase === "specific" ? LIB.specific[c] : LIB.taper;
-  const [w, pk] = list[(k - 1) % list.length];
+  const [w0, pk] = list[(k - 1) % list.length], w = pk ? fitQW(km, w0) : w0;
   if (!pk) return { type: "easy", km, detail: `Easy ${fmtKm(km)} กม. + ${w}`, pace: "easy" };
   return { type: "quality", km, detail: `รวม ${fmtKm(km)} กม. มี ${w}`, pace: pk, racePace: pk === "race" };
 }
@@ -1957,6 +1976,21 @@ function lvToday(key) {
   } catch (e) { return null; }
 }
 const lvZone = (R, k) => R && R[k] ? [Math.round(R[k][0]), Math.round(R[k][1])] : [0, 0];
+// วอร์มอัพ/คูลดาวน์ของวันคุณภาพ (วินาที/ช่วง) — ยืดให้ระยะรวมตรงกับระยะในแผน (เช่น "รวม 11 กม. มี 5×1 กม.")
+function qWarm(s, v) {
+  const d = String(v.detail || ""), km = +v.km || 0, w = W[s.wi], R = (w && w.pc && w.pc.ranges) || {};
+  const mid = r => r ? (r[0] + r[1]) / 2 : 0, ez = mid(R.easy) || 400, wp = v.range ? mid(v.range) : 0;
+  const mP = /Tempo\s*(\d+)\s*นาที/i.exec(d), mD = /(\d+)\s*[×x]\s*([\d.]+)\s*(กม|ม)\./.exec(d), mT = /(\d+)\s*[×x]\s*(\d+)\s*(วิ|นาที)/.exec(d), mR = /\/\s*(\d+)\s*นาที/.exec(d);
+  if (!km || v.type !== "quality") return 600;
+  let work = 0, rest = 0;
+  if (mP) work = +mP[1] * 60 / (wp || ez - 45);
+  else if (mD) { const m = +mD[2] * (mD[3] === "กม" ? 1000 : 1), n = +mD[1], rs = mR ? +mR[1] * 60 : 180; work = n * m / 1000; rest = (n - 1) * rs / (m >= 1000 ? ez + 60 : 660); }
+  else if (mT) { const sec = +mT[2] * (mT[3] === "นาที" ? 60 : 1), n = +mT[1], rs = mR ? +mR[1] * 60 : Math.max(60, sec); work = n * sec / (wp || ez - 60); rest = (n - 1) * rs / (ez + 60); }
+  else return 600;
+  const each = (km - work - rest) / 2;
+  if (each <= 0) return 600;
+  return Math.min(3600, Math.max(600, Math.round(each * ez / 60) * 60));
+}
 // ค่าตั้งต้นจากนัดซ้อมวันนี้ — อ่านรายละเอียดเช่น "6×400 ม." "Tempo 20 นาที" "8×1 นาที เร็ว / 1 นาที เบา"
 function lvDefaults(s) {
   const c = { type: "free", goalKm: 0, lo: 0, hi: 0, reps: 6, by: "m", repM: 400, repSec: 60, restSec: 180, restMode: "walk", wu: 600, cd: 600, tempoMin: 20, alerts: true, tol: 10, announce: "km", key: null, shoe: "", plan: "", date: TODAY };
@@ -1974,6 +2008,7 @@ function lvDefaults(s) {
   }
   if (v.type === "easy" || v.type === "long") Object.assign(c, { type: v.type, goalKm: v.km || 0, lo: z[0], hi: z[1] });
   else if (v.type === "quality") {
+    c.wu = c.cd = qWarm(s, v);
     const d = String(v.detail || ""), mP = /Tempo\s*(\d+)\s*นาที/i.exec(d), mD = /(\d+)\s*[×x]\s*([\d.]+)\s*(กม|ม)\./.exec(d),
       mT = /(\d+)\s*[×x]\s*(\d+)\s*(วิ|นาที)/.exec(d), mR = /\/\s*(\d+)\s*นาที/.exec(d);
     if (mP) Object.assign(c, { type: "tempo", tempoMin: +mP[1], lo: z[0], hi: z[1] });
@@ -4634,8 +4669,9 @@ function sessGuide(s, v) {
   const hr = (a, b) => mx ? ` · หัวใจราว ${Math.round(mx * a)}–${Math.round(mx * b)} ครั้ง/นาที` : "";
   const d = String(v.detail || ""), t = v.type, trail = !!s.trail || /เนิน|เทรล|hike/i.test(d);
   const G = { icon: "📖", what: "", why: "", steps: [], feel: "", tips: [] };
-  const WU = `วอร์มอัพ: เดินเร็ว 3 นาที แล้ววิ่งเบามาก ๆ 10 นาที${pc("easy") ? ` (${pc("easy")} หรือช้ากว่า)` : ""}`;
-  const CD = "คูลดาวน์: วิ่งเบา/เดิน 10 นาที แล้วยืดเหยียดน่อง ต้นขา สะโพก";
+  const wm = t === "quality" && !(s.edited && s.wo && s.wo.k) ? qWarm(s, v) / 60 : 10, wk = wm > 10 && pc("easy") ? ` ≈ ${fmtKm(Math.round(wm * 60 / ((R.easy[0] + R.easy[1]) / 2) * 10) / 10)} กม.` : "";
+  const WU = `วอร์มอัพ: เดินเร็ว 3 นาที แล้ววิ่งเบามาก ๆ ${wm} นาที${wk}${pc("easy") ? ` (${pc("easy")} หรือช้ากว่า)` : ""}`;
+  const CD = `คูลดาวน์: วิ่งเบา ${wm} นาที${wk} แล้วยืดเหยียดน่อง ต้นขา สะโพก${wm > 10 ? " — ระยะรวมจะได้ตามแผน" : ""}`;
   const mD = /(\d+)\s*[×x]\s*([\d.]+)\s*(กม|ม)\./.exec(d), mT = /(\d+)\s*[×x]\s*(\d+)\s*(วิ|นาที)/.exec(d), mTempo = /Tempo\s*(\d+)\s*นาที/i.exec(d), mR = /\/\s*(\d+)\s*นาที/.exec(d);
   if (t === "rest") Object.assign(G, { icon: "😴", what: "วันพัก — ไม่ต้องวิ่ง", why: "ร่างกายแข็งแรงขึ้นตอนพัก ไม่ใช่ตอนซ้อม กล้ามเนื้อ เอ็น และกระดูกได้ซ่อมตัว ลดโอกาสบาดเจ็บ",
     steps: ["พักจริง ๆ หรือเดินเล่น/ยืดเหยียดเบา ๆ 10–20 นาทีก็ได้", "นอนให้พอ 7–9 ชั่วโมง ดื่มน้ำให้พอ"], feel: "สบาย ๆ ไม่ต้องรู้สึกผิดที่ไม่ได้วิ่ง", tips: ["ถ้าอยากขยับจริง ๆ ปั่นจักรยานเบา ๆ หรือว่ายน้ำ 20 นาทีได้"] });
