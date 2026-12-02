@@ -348,6 +348,7 @@ body.lv-on{overflow:hidden}
 .wt-tiles small{font-size:11px;color:var(--mut)}.wt-tiles b{font-family:Outfit,sans-serif;font-size:20px}
 .wt-bmi{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:10px}.wt-bmi i{display:block}
 .wt-pin{position:absolute;top:0;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:10px solid var(--ink);transform:translateX(-7px)}
+.wt-row[hidden]{display:none!important}
 .wt-row{display:flex;justify-content:space-between;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
 .wt-row .dn{color:#23824a;font-weight:600}.wt-row .up{color:#b85c00;font-weight:600}
 .wt-step{width:58px;height:58px;border-radius:29px;border:1.5px solid var(--line);background:#fff;font-size:28px;color:#b0386a;cursor:pointer}
@@ -399,6 +400,9 @@ body.lv-on{overflow:hidden}
 .wl-wk div{text-align:center;border-radius:10px;background:#fff;padding:4px 0;font-size:16px;opacity:.55}.wl-wk div.on{opacity:1;box-shadow:inset 0 0 0 1.5px #d8b4fe}.wl-wk span{display:block;font-size:10.5px;color:var(--mut)}
 .wl-top{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.wl-top div{background:#fff5fa;border-radius:14px;padding:8px 10px}.wl-top b{display:block;font:800 24px Outfit,sans-serif}
 .wl-phase{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.wl-phase div{border-radius:12px;padding:7px 8px;background:#f4f1f6;font-size:12px;color:var(--mut)}.wl-phase b{display:block;font-size:13px;color:inherit}
+.wl-wgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.wl-wg{border:0;border-radius:12px;padding:6px 0;background:#f4f1f6;color:var(--mut);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.wl-wg b{font-size:15px;font-family:Outfit,sans-serif}.wl-wg span{font-size:11px;min-height:12px}.wl-wg.all{background:#dcf5e5;color:#1d6b3c}.wl-wg.some{background:#fff1d6;color:#8a5a00}.wl-wg.none{background:#fde4ea;color:#a33a5c}.wl-wg.fut{opacity:.55}
+.wl-wg.sel{outline:2.5px solid #a855f7;outline-offset:1px}
 .wl-phase .on{background:linear-gradient(135deg,#ff6b8b,#a855f7);color:#fff}.wl-phase .d{background:#effbf3;color:#1d6b3c}
 .wl-day{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.wl-day:last-child{border-bottom:0}.wl-day.t{background:linear-gradient(90deg,#fff0f7,transparent);margin:0 -12px;padding:9px 12px}
 .wl-dd{width:44px;text-align:center}.wl-dd b{display:block}.wl-dd span{font-size:11px;color:var(--mut)}.wl-st{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#a855f7;flex:none}.wl-day.ok .wl-st{background:#23824a;color:#fff}
@@ -554,7 +558,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v73</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v74</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -3235,7 +3239,7 @@ function wtDash() {
   const p = P(), S = wtStats(p); if (!S) return wtSetup();
   const c = bmiCat(S.bmi), pos = Math.max(0, Math.min(100, (S.bmi - 15) / 20 * 100)), fast = S.days >= 14 && S.perWk > 1;
   const toNext = S.bmi >= 25 ? [24.9, "ท้วม"] : S.bmi >= 23 ? [22.9, "ปกติ"] : null, need = toNext ? S.n.kg - toNext[0] * Math.pow(p.wt.cm / 100, 2) : 0;
-  const hist = S.L.slice().reverse().slice(0, 12);
+  const hist = S.L.slice().reverse();
   openSheet("⚖️ ชาเลนจ์ลดน้ำหนัก", `<div class="wt-hero"><div class="row" style="justify-content:space-between"><span class="tiny" style="opacity:.85">สัปดาห์ที่ ${S.wk} · เริ่ม ${thDate(S.s.d)}</span><button class="linkbtn" data-wset style="color:#fff">ตั้งค่า</button></div>
       <div class="row" style="align-items:flex-end;gap:10px"><div><div class="tiny" style="opacity:.8">ตอนนี้</div><b style="font-family:Outfit,sans-serif;font-size:48px;line-height:1">${kg1(S.n.kg)}</b> กก.</div>
         <div style="margin-left:auto;text-align:right"><span class="wt-pill big">${sgnP(S.pct)}</span><div class="small" style="margin-top:4px">${S.lost >= 0 ? "ลดไป" : "เพิ่มขึ้น"} ${kg1(Math.abs(S.lost))} กก.</div></div></div>
@@ -3252,11 +3256,13 @@ function wtDash() {
       <div class="row tiny mut" style="justify-content:space-between"><span>ผอม</span><span>ปกติ 18.5</span><span>ท้วม 23</span><span>อ้วน 25</span><span>30</span></div>
       <div class="small" style="margin-top:6px"><b style="color:${c[1]}">${c[0]}</b> (เกณฑ์คนเอเชีย)${toNext && need > 0 ? ` · ลดอีก <b>${kg1(need)} กก.</b> จะเข้าช่วง "${toNext[1]}"` : ""}</div></div>
     <div class="card" style="padding:4px 12px;margin:12px 0"><div class="row" style="justify-content:space-between;padding:8px 0"><b>ประวัติ</b><span class="tiny mut">แตะเพื่อแก้</span></div>
-      ${hist.map((x, i) => { const pv = S.L[S.L.length - 2 - i]; return `<button class="wt-row" data-wed="${x.d}"><span>${TH_DAY[dow(x.d)]} ${thDate(x.d)}</span><span><b style="font-family:Outfit">${kg1(x.kg)}</b> กก. ${pv ? `<span class="${pv.kg >= x.kg ? "dn" : "up"}">${sgn(pv.kg - x.kg)}</span>` : `<span class="tiny mut">เริ่ม</span>`}</span></button>`; }).join("")}</div>
+      ${hist.map((x, i) => { const pv = S.L[S.L.length - 2 - i]; return `<button class="wt-row" data-wed="${x.d}"${i >= 12 ? ` data-more hidden` : ""}><span>${TH_DAY[dow(x.d)]} ${thDate(x.d)}</span><span><b style="font-family:Outfit">${kg1(x.kg)}</b> กก. ${pv ? `<span class="${pv.kg >= x.kg ? "dn" : "up"}">${sgn(pv.kg - x.kg)}</span>` : `<span class="tiny mut">เริ่ม</span>`}</span></button>`; }).join("")}
+      ${hist.length > 12 ? `<button type="button" class="linkbtn" data-wmore style="display:block;margin:6px auto 10px">ดูทั้งหมด ${hist.length} ครั้ง ▾</button>` : ""}</div>
     ${CH_API ? `<button class="btn ghost block" data-wroom style="margin-bottom:8px">🏆 ชาเลนจ์กลุ่ม "ลด 4% เดือนนี้" — ตารางโชว์แค่ % ไม่โชว์น้ำหนัก</button>` : ""}
     <div class="row" style="gap:8px"><button class="btn" style="flex:1" data-wlog>+ บันทึกน้ำหนัก</button><button class="btn" style="flex:1;background:#d65f8a" data-wsh>📸 ทำรูปแชร์</button></div>`, body => {
     body.querySelector("#wtRg").addEventListener("click", e => { const b = e.target.closest("[data-rg]"); if (!b) return; WTD.range = b.dataset.rg; body.querySelectorAll("[data-rg]").forEach(x => x.classList.toggle("on", x === b)); body.querySelector("#wtCh").innerHTML = wtChart(wtStats(p), WTD.range); });
     body.addEventListener("click", e => {
+      const mo = e.target.closest("[data-wmore]"); if (mo) { body.querySelectorAll("[data-more]").forEach(x => x.hidden = false); mo.remove(); return; }
       const t = e.target.closest("[data-wed],[data-wlog],[data-wsh],[data-wset],[data-wroom]"); if (!t) return;
       if (t.dataset.wed) wtLog(t.dataset.wed); else if (t.hasAttribute("data-wlog")) wtLog(); else if (t.hasAttribute("data-wsh")) wtShare(); else if (t.hasAttribute("data-wset")) wtSetup();
       else { const room = curMonth() + ":wt4"; (p.chJoined || {})[room] ? chBoardSheet(room) : chJoinSheet(room); }
@@ -3844,9 +3850,11 @@ function wlChart(p) {                     // เส้นเป้าหมา�
     <text x="${X(0)}" y="${H - 4}" font-size="10" fill="#8a7a88">${thDate(w.start)}</text><text x="${X(84)}" y="${H - 4}" font-size="10" fill="#8a7a88" text-anchor="end">${thDate(end)} · เป้า ${kg1(w.goal)}</text>
   </svg>`;
 }
-function wlDash() {
+function wlDash(sel) {
   const p = P(), w = p.wl; if (!w) return wlSetup();
-  const S = wtStats(p), now = S ? S.n.kg : w.kg0, wk = Math.max(1, Math.min(12, wlWeek(p, TODAY))), ws = addDays(w.start, (wk - 1) * 7);
+  const S = wtStats(p), now = S ? S.n.kg : w.kg0, cur = Math.max(1, Math.min(12, wlWeek(p, TODAY))), wk = Math.max(1, Math.min(12, +sel || cur)), ws = addDays(w.start, (wk - 1) * 7);
+  const wkSum = n => { let a = 0, b = 0; for (let i = 0; i < 7; i++) { const d = addDays(w.start, (n - 1) * 7 + i), t = wlDay(p, d); if (t && !t.rest) { b++; if (wlDone(p, d)) a++; } } return [a, b]; };
+  const grid = Array.from({ length: 12 }, (_, i) => { const n = i + 1, [a, b] = wkSum(n), fut = n > cur; return `<button type="button" class="wl-wg ${n === wk ? "sel" : ""} ${fut ? "fut" : a >= b && b ? "all" : a ? "some" : "none"}" data-act="wlWk" data-id="${n}"><b>${n}</b><span>${fut ? "" : a + "/" + b}</span></button>`; }).join("");
   const lost = w.kg0 - now, exp = (w.kg0 - w.goal) * Math.min(84, diffDays(w.start, TODAY)) / 84, ahead = lost - exp;
   const kcalWk = p.logs.filter(l => l.date >= ws && l.date <= addDays(ws, 6) && l.fit).reduce((t, l) => t + (l.fit.kcal || 0), 0);
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(ws, i), t = wlDay(p, d); return { d, t, ok: wlDone(p, d) }; });
@@ -3855,13 +3863,17 @@ function wlDash() {
     <div class="wl-top"><div><span class="tiny">น้ำหนักล่าสุด</span><b>${kg1(now)}</b><span class="tiny">กก.</span></div><div><span class="tiny">ลดไปแล้ว</span><b style="color:#e0487f">${sgn(lost)}</b><span class="tiny">กก.</span></div><div><span class="tiny">เป้า ${thDate(addDays(w.start, 84))}</span><b style="color:#a855f7">${kg1(w.goal)}</b><span class="tiny">กก.</span></div></div>
     <div class="card" style="padding:10px 10px 4px">${wlChart(p)}<div class="tiny mut" style="text-align:center;padding:2px 0 6px">${diffDays(w.start, TODAY) < 7 ? "เส้นประ = เส้นทางสู่เป้า · ชั่งทุกสัปดาห์เพื่อดูว่าตามเป้าไหม" : ahead >= -.2 ? "✅ ตามเป้า" + (ahead > .3 ? ` เร็วกว่าแผน ${kg1(ahead)} กก.` : "") : `ช้ากว่าแผน ${kg1(-ahead)} กก. — ลองลดน้ำหวาน/ของทอด และทำให้ครบทุกนัด`}</div></div>
     <div class="row" style="gap:8px;margin:10px 0"><button class="btn line" style="flex:1" data-act="wtLog">⚖️ ชั่งน้ำหนัก</button><button class="btn line" style="flex:1" data-act="wtDash">📈 กราฟ/รูปแชร์</button></div>
-    <div class="flabel">สัปดาห์ ${wk}/12 · ช่วง${WL_PH[ph][0]} <span class="tiny mut" style="font-weight:400">— ${WL_PH[ph][1]}</span></div>
+    <div class="flabel">ภาพรวม 12 สัปดาห์ <span class="tiny mut" style="font-weight:400">— แตะดูย้อนหลังได้ทุกสัปดาห์</span></div>
+    <div class="wl-wgrid">${grid}</div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px"><button type="button" class="btn ghost sm" data-act="wlWk" data-id="${wk - 1}" ${wk <= 1 ? "disabled" : ""}>‹ ก่อนหน้า</button>
+      <b>สัปดาห์ ${wk}/12${wk === cur ? " (ตอนนี้)" : ""}</b><button type="button" class="btn ghost sm" data-act="wlWk" data-id="${wk + 1}" ${wk >= 12 ? "disabled" : ""}>ถัดไป ›</button></div>
+    <div class="flabel">ช่วง${WL_PH[ph][0]} <span class="tiny mut" style="font-weight:400">— ${WL_PH[ph][1]}</span></div>
     <div class="wl-phase">${WL_PH.map((x, i) => `<div class="${i < ph ? "d" : i === ph ? "on" : ""}"><b>${x[0]}</b><span>สัปดาห์ ${i * 4 + 1}–${i * 4 + 4}</span></div>`).join("")}</div>
     <div class="card" style="padding:4px 12px;margin-top:10px">${days.map(({ d, t, ok }) => `<div class="wl-day ${d === TODAY ? "t" : ""} ${ok ? "ok" : ""}" ${t && !t.rest ? `data-act="wlDayOpen" data-date="${d}"` : ""}>
       <div class="wl-dd"><b>${TH_DAY[dow(d)]}</b><span>${thDate(d)}</span></div>
       <div style="flex:1;min-width:0">${t && !t.rest ? `<b>${t.blocks.filter(b => b[0] !== "stretch").map(([c, m]) => `${FIT_CAT[c].ic} ${FIT_CAT[c].n} ${m}'`).join(" + ")}</b><br><span class="tiny mut">${t.mins} นาที · ระดับ${FIT_LV[t.lv].n}${t.blocks.some(b => b[0] === "stretch") ? " · ยืดท้าย" : ""}</span>` : `<span class="mut">😌 พัก${t && t.walk ? " · เดินเล่นได้" : ""}</span>`}</div>
       <span class="wl-st">${ok ? "✓" : t && !t.rest && d <= TODAY ? "▶" : ""}</span></div>`).join("")}</div>
-    <div class="fit-stats" style="margin-top:10px"><div><b>${days.filter(x => x.ok && x.t && !x.t.rest).length}/${days.filter(x => x.t && !x.t.rest).length}</b><span>นัดสัปดาห์นี้</span></div><div><b>${kcalWk}</b><span>kcal ที่เผาไป</span></div><div><b>${fitStreak(p)}</b><span>วันติดกัน 🔥</span></div></div>
+    <div class="fit-stats" style="margin-top:10px"><div><b>${days.filter(x => x.ok && x.t && !x.t.rest).length}/${days.filter(x => x.t && !x.t.rest).length}</b><span>นัด${wk === cur ? "สัปดาห์นี้" : "สัปดาห์ " + wk}</span></div><div><b>${kcalWk}</b><span>kcal ที่เผาไป</span></div><div><b>${fitStreak(p)}</b><span>วันติดกัน 🔥</span></div></div>
     <div class="note" style="margin:12px 0;background:#fff8e1;border-color:#f1df9c;color:#6b5310">🍽️ <b>ลดน้ำหนัก = ออกกำลัง + การกิน</b> — ออกกำลังช่วยเผาวันละ ~150–300 kcal ส่วนที่เหลือมาจากการกิน: ลดน้ำหวาน ชานม ของทอด ข้าวลดลงนิดหน่อย กินผัก-โปรตีนให้อิ่ม ไม่ต้องอดอาหาร</div>
     <div class="row" style="gap:8px"><button class="btn line" style="flex:1" data-act="wlSetup">⚙️ แก้โปรแกรม</button><button class="btn line" style="flex:1;color:#b0386a" data-act="wlStop">เลิกโปรแกรม</button></div>`);
 }
@@ -5567,6 +5579,7 @@ document.addEventListener("click", e => {
   }
   if (act === "gymStyleOk") { p.gymStyle = p.gymStyle === "full" ? "legs" : "full"; p.gymFrom = TODAY; save(); closeSheet(); render(); toast(p.gymStyle === "full" ? "ตารางเวทเป็นแบบทั้งตัวแล้ว 💪" : "กลับเป็นเวทขาแล้ว 🦵"); }
   if (act === "wlDash") wlDash();
+  if (act === "wlWk") { const n = +id; if (n >= 1 && n <= 12) wlDash(n); }
   if (act === "wlPlay") { closeSheet(); wlPlay(el.dataset.date); }
   if (act === "wlDayOpen") wlDayOpen(el.dataset.date);
   if (act === "wtLog") wtLog();
