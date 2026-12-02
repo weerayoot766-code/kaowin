@@ -558,7 +558,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v74</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v75</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -1759,9 +1759,16 @@ const CROOMS = [
   { k: "runs12",   em: "📅", name: "วิ่ง 12 ครั้ง", full: "วิ่ง 12 ครั้งในเดือนนี้", sub: "ความสม่ำเสมอ · เป้า 12 ครั้ง", unit: "ครั้ง", target: 12, g: "cx-g2" },
   { k: "longest",  em: "🌅", name: "วิ่งไกลสุดครั้งเดียว", full: "วิ่งไกลสุดครั้งเดียว", sub: "ใครไกลสุดชนะ", unit: "กม.", target: 0, g: "cx-g3" },
   { k: "vert2000", em: "⛰️", name: "ไต่สะสม 2,000 ม.", full: "ไต่สะสม 2,000 ม.", sub: "สายเทรล · เป้า 2,000 ม.", unit: "ม.", target: 2000, g: "cx-g4" },
-  { k: "wt4",      em: "⚖️", name: "ลดน้ำหนัก 4%", full: "ลดน้ำหนัก 4% ในเดือนนี้", sub: "โชว์แค่ % ไม่โชว์น้ำหนัก · นับได้ไม่เกิน 1%/สัปดาห์", unit: "%", target: 4, g: "cx-g2" }
+  { k: "wt4",      em: "⚖️", name: "ลดน้ำหนัก 6%", full: "ลดน้ำหนัก 6% ใน 3 เดือน", sub: "รอบละ 3 เดือน · โชว์แค่ % ไม่โชว์น้ำหนัก", unit: "%", target: 6, g: "cx-g2" }
 ];
 const curMonth = () => TODAY.slice(0, 7);
+// ห้องลดน้ำหนักเป็นรอบละ 3 เดือน (พ.ย.–ม.ค., ก.พ.–เม.ย., …) — ฝั่งเซิร์ฟเวอร์ยังเป็นห้องรายเดือน แอพรวมห้องในรอบเดียวกันให้เอง และพาสมาชิกเดือนก่อนเข้าห้องเดือนใหม่อัตโนมัติ
+const mAdd = (m, n) => { const [y, mm] = m.split("-").map(Number); return ds(new Date(y, mm - 1 + n, 1)).slice(0, 7); };
+const mDiff = (a, b) => { const [y1, m1] = a.split("-").map(Number), [y2, m2] = b.split("-").map(Number); return (y2 - y1) * 12 + m2 - m1; };
+const isWtRoom = r => String(r).endsWith(":wt4");
+function wtBlock(m) { const s = mAdd("2026-11", Math.floor(mDiff("2026-11", m) / 3) * 3), e = mAdd(s, 2), [y, mm] = e.split("-").map(Number); return { s, e, ms: [s, mAdd(s, 1), e], end: ds(new Date(y, mm, 0)), label: `${TH_MON[+s.slice(5) - 1]}–${TH_MON[+e.slice(5) - 1]}` }; }
+const roomPeriod = room => isWtRoom(room) ? wtBlock(room.slice(0, 7)).label : monthTH(room);
+const roomLeft = room => isWtRoom(room) ? diffDays(TODAY, wtBlock(room.slice(0, 7)).end) + 1 : monthLeft();
 const monthTH = m => TH_MON_FULL[+m.slice(5, 7) - 1];
 const roomDef = room => CROOMS.find(r => r.k === String(room).split(":")[1]);
 const monthLeft = () => { const [y, m] = curMonth().split("-").map(Number); return diffDays(TODAY, ds(new Date(y, m, 0))) + 1; };
@@ -1771,11 +1778,11 @@ function roomVal(p, room, exceptId) {
   if (k === "runs12") return L.filter(l => +l.km >= 1).length;
   if (k === "longest") return L.reduce((x, l) => Math.max(x, +l.km || 0), 0);
   if (k === "vert2000") return L.reduce((t, l) => t + (+l.dplus || 0), 0);
-  if (k === "wt4") {        // % ที่ลดในเดือน เทียบน้ำหนักก่อนเริ่มเดือน (หรือครั้งแรกในเดือน) · เพดาน 1% ต่อสัปดาห์ เพื่อไม่ให้ลดหักโหมแล้วได้เปรียบ
-    const W = wtLogs(p), inM = W.filter(x => x.d.slice(0, 7) === m); if (!inM.length) return 0;
-    const base = [...W].reverse().find(x => x.d < m + "-01") || inM[0], last = inM[inM.length - 1], pct = (base.kg - last.kg) / base.kg * 100;
-    const wks = Math.max(1, diffDays(base.d < m + "-01" ? m + "-01" : base.d, last.d) / 7);
-    return Math.max(0, Math.round(Math.min(pct, wks) * 10) / 10);
+  if (k === "wt4") {        // % ที่ลดในรอบ 3 เดือน เทียบน้ำหนักก่อนเริ่มรอบ (หรือครั้งแรกในรอบ) · เพดาน 1% ต่อสัปดาห์ เพื่อไม่ให้ลดหักโหมแล้วได้เปรียบ
+    const B = wtBlock(m), d0 = B.s + "-01", W = wtLogs(p), inM = W.filter(x => x.d >= d0 && x.d <= B.end); if (!inM.length) return 0;
+    const base = [...W].reverse().find(x => x.d < d0) || inM[0], last = inM[inM.length - 1], pct = (base.kg - last.kg) / base.kg * 100;
+    const wks = Math.max(1, diffDays(base.d < d0 ? d0 : base.d, last.d) / 7);
+    return Math.max(0, Math.round(Math.min(pct, wks, 6) * 10) / 10);
   }
   return 0;
 }
@@ -1793,13 +1800,32 @@ async function chApi(path, body) {
   } finally { clearTimeout(t); }
 }
 const joinedRooms = (p, month) => Object.keys(p.chJoined || {}).filter(r => !month || r.startsWith(month + ":"));
+// ตารางห้อง: ห้องลดน้ำหนักรวมทุกเดือนในรอบ (คนเดียวกันนับครั้งเดียว ใช้ยอดล่าสุด)
+async function chBoardData(room, uid, f = "all") {
+  if (!isWtRoom(room)) return chApi(`/board?room=${encodeURIComponent(room)}&uid=${uid}&f=${f}`);
+  const B = wtBlock(room.slice(0, 7)), rooms = B.ms.filter(m => m <= curMonth()).map(m => m + ":wt4");
+  const res = await Promise.all(rooms.map(r => chApi(`/board?room=${encodeURIComponent(r)}&uid=${uid}&f=${f}`).catch(() => null)));
+  const ok = res.filter(Boolean); if (!ok.length) throw new Error("โหลดไม่ได้");
+  const M = new Map(); ok.forEach(b => b.top.concat(b.around || []).forEach(r => M.set(r.id, r)));
+  const all = [...M.values()].sort((a, b) => b.value - a.value).map((r, i) => ({ ...r, rank: i + 1 })), me = all.find(r => r.me), last = ok[ok.length - 1];
+  return { ok: true, room, total: Math.max(all.length, ...ok.map(b => b.total || 0)), top: all, around: [], me: me ? { rank: me.rank, value: me.value, inFilter: true } : null, needAg: last.needAg };
+}
+// เข้าห้องลดน้ำหนักเดือนก่อน (รอบเดียวกัน) → เข้าห้องเดือนนี้ให้อัตโนมัติ ด้วยชื่อเดิม
+async function chCarry(p, id) {
+  const cur = curMonth() + ":wt4"; if ((p.chJoined || {})[cur]) return;
+  const old = joinedRooms(p).filter(r => isWtRoom(r) && r !== cur && wtBlock(r.slice(0, 7)).s === wtBlock(curMonth()).s).sort().pop(); if (!old) return;
+  const sh = p.chJoined[old].showAg;
+  await chApi("/join", { uid: id.uid, key: id.key, room: cur, name: p.chName || "นักวิ่ง", sex: sh ? p.sex : "", ag: sh ? agCode(p) : "" });
+  p.chJoined[cur] = { at: TODAY, showAg: sh, carried: old }; save();
+}
 let chBusy = false;
 async function chSync(p, opt = {}) {
   if (!CH_API || chBusy || !navigator.onLine) return;
-  const mine = joinedRooms(p).filter(r => r.slice(0, 7) >= addDays(curMonth() + "-01", -1).slice(0, 7));
   chBusy = true;
   try {
     const id = chIdent(p);
+    await chCarry(p, id).catch(e => console.warn("[KAOWIN] carry", e.message));
+    const mine = joinedRooms(p).filter(r => r.slice(0, 7) >= addDays(curMonth() + "-01", -1).slice(0, 7));
     const DEF = ["นักวิ่งใหม่", "นักวิ่ง", ""], nm = String(p.name || "").trim().slice(0, 20);
     if (mine.length && nm && !DEF.includes(nm) && p.chName !== nm && (DEF.includes(String(p.chName || "").trim()) || p.chNameAuto)) {   // เปลี่ยนชื่อในโปรไฟล์ → อัปเดตชื่อในตารางให้ด้วย
       for (const room of mine) { const sh = p.chJoined[room] && p.chJoined[room].showAg; await chApi("/join", { uid: id.uid, key: id.key, room, name: nm, sex: sh ? p.sex : "", ag: sh ? agCode(p) : "" }); }
@@ -1808,7 +1834,7 @@ async function chSync(p, opt = {}) {
     if (mine.length) await chApi("/submit", { uid: id.uid, key: id.key, entries: mine.map(room => ({ room, value: roomVal(p, room) })) });
     p.chCache = p.chCache || {}; p.chRank = p.chRank || {};
     for (const room of mine.filter(r => r.startsWith(curMonth()))) {
-      const b = await chApi(`/board?room=${encodeURIComponent(room)}&uid=${id.uid}`);
+      const b = await chBoardData(room, id.uid);
       const old = p.chCache[room];
       p.chCache[room] = { at: Date.now(), rank: b.me ? b.me.rank : 0, total: b.total, prevRank: old ? old.rank : 0 };
       const rh = p.chRank[room] = p.chRank[room] || {};
@@ -1825,13 +1851,13 @@ const rankDelta = (p, room) => { const rh = (p.chRank || {})[room]; return rh &&
 function chHeroHtml(p, title) {
   const rooms = joinedRooms(p, curMonth()); if (!rooms.length) return "";
   const main = rooms.map(r => ({ r, d: roomDef(r) })).sort((a, b) => (b.d.target ? 1 : 0) - (a.d.target ? 1 : 0))[0], R = main.r, d = main.d;
-  const v = roomVal(p, R), c = (p.chCache || {})[R] || {}, pct = d.target ? Math.min(100, Math.round(v / d.target * 100)) : 0, left = monthLeft(), dl = rankDelta(p, R);
+  const v = roomVal(p, R), c = (p.chCache || {})[R] || {}, pct = d.target ? Math.min(100, Math.round(v / d.target * 100)) : 0, left = roomLeft(R), dl = rankDelta(p, R);
   const need = d.target ? Math.max(0, d.target - v) : 0;
   const others = rooms.filter(r => r !== R).map(r => { const dd = roomDef(r), vv = roomVal(p, r), cc = (p.chCache || {})[r] || {};
     return `<div class="cx-mini"><span>${dd.em}</span><span style="flex:none">${dd.name}</span><span class="cx-bar"><i style="width:${dd.target ? Math.min(100, vv / dd.target * 100) : 100}%"></i></span><b>${fmtRoom(r, vv)}${dd.target ? "/" + fmtRoom(r, dd.target) : " " + dd.unit}</b>${cc.rank ? `<span style="opacity:.75">#${cc.rank}</span>` : ""}</div>`; }).join("");
   return `<div class="cx-hero" data-act="chBoard" data-id="${R}"><div class="cx-lbl">🏆 ${title} · เหลือ ${left} วัน</div>
     <div class="cx-row">${d.target ? `<div class="cx-ring" style="--p:${pct}"><b>${pct}%</b><span>ของเป้า</span></div>` : `<div class="cx-ring" style="--p:100"><b style="font-size:20px">${fmtRoom(R, v)}</b><span>${d.unit}</span></div>`}
-      <div class="cx-info"><div class="t">${d.full.replace("ในเดือนนี้", "")} · ${monthTH(R)}</div><div class="s">${d.target ? `${fmtRoom(R, v)} / ${fmtRoom(R, d.target)} ${d.unit}${need ? ` · อีก ${fmtRoom(R, need)} ${d.unit}${d.unit === "กม." ? ` ≈ วันละ ${fmtKm(need / left)} กม.` : ""}` : " · ทำครบเป้าแล้ว ✅"}` : `ไกลสุดเดือนนี้ ${fmtKm(v)} กม.`}</div>
+      <div class="cx-info"><div class="t">${d.full.replace("ในเดือนนี้", "")} · ${roomPeriod(R)}</div><div class="s">${d.target ? `${fmtRoom(R, v)} / ${fmtRoom(R, d.target)} ${d.unit}${need ? ` · อีก ${fmtRoom(R, need)} ${d.unit}${d.unit === "กม." ? ` ≈ วันละ ${fmtKm(need / left)} กม.` : ""}` : " · ทำครบเป้าแล้ว ✅"}` : `ไกลสุดเดือนนี้ ${fmtKm(v)} กม.`}</div>
         ${c.rank ? `<div class="cx-pill">อันดับ <b>${c.rank}</b> / ${c.total}${dl > 0 ? `<span class="cx-up">▲ ${dl}</span>` : dl < 0 ? `<span class="cx-up" style="color:#ffb4a8">▼ ${-dl}</span>` : ""}</div>` : `<div class="cx-pill">${CH_API ? "กำลังโหลดอันดับ…" : "ออฟไลน์"}</div>`}</div></div>
     ${others}<div class="cx-foot"><span>${p.sex && birthCE(p) ? `รุ่น${p.sex === "m" ? "ชาย" : "หญิง"} ${agText(agCode(p))}` : "แตะเพื่อดูตารางอันดับ"}</span><span>ดูตาราง ›</span></div></div>`;
 }
@@ -1866,7 +1892,7 @@ function chJoinSheet(room) {
   const p = P(), d = roomDef(room), canAg = !!(p.sex && birthCE(p));
   const edit = !!(p.chJoined || {})[room];
   openSheet(edit ? `✏️ แก้ชื่อ/รูปในตาราง` : `${d.em} เข้าร่วม ${d.full}`, `<form id="cjForm">
-    <p class="small mut" style="margin-top:0">${d.sub} · เดือน${monthTH(room)} · ยอดคิดจากผลซ้อมที่ส่งในเดือนนี้อัตโนมัติ (รวมที่ส่งไปแล้ว)</p>
+    <p class="small mut" style="margin-top:0">${d.sub} · ${isWtRoom(room) ? `รอบ ${roomPeriod(room)} · นับได้ไม่เกิน 1%/สัปดาห์ · คิดจากน้ำหนักที่บันทึกในรอบนี้อัตโนมัติ (เทียบกับน้ำหนักก่อนเริ่มรอบ)` : `เดือน${monthTH(room)} · ยอดคิดจากผลซ้อมที่ส่งในเดือนนี้อัตโนมัติ (รวมที่ส่งไปแล้ว)`}</p>
     <label class="f">ชื่อที่จะแสดงในตาราง<input name="name" maxlength="20" value="${esc([p.chName, p.name].find(x => x && x !== "นักวิ่งใหม่" && x !== "นักวิ่ง") || "")}" placeholder="ชื่อเล่น เช่น แพร" required></label>
     <label class="inline"><input type="checkbox" name="showAg" ${canAg ? (edit && !p.chJoined[room].showAg ? "" : "checked") : "disabled"}> แสดงเพศและรุ่นอายุ (${canAg ? `${p.sex === "m" ? "ชาย" : "หญิง"} ${agText(agCode(p))}` : "ใส่เพศ/ปีเกิดในแท็บ ฉัน ก่อน"}) เพื่อจัดอันดับในรุ่น</label>
     <label class="inline cx-avck">${p.photo ? `<img src="${p.photo}" alt="">` : ""}<input type="checkbox" name="showAv" ${p.photo ? (p.chAv === false ? "" : "checked") : "disabled"}> ${p.photo ? "แสดงรูปโปรไฟล์ในตาราง (ย่อเป็นรูปเล็ก)" : "แสดงรูปโปรไฟล์ — ใส่รูปในแท็บ ฉัน ก่อน"}</label>
@@ -1902,10 +1928,10 @@ async function chBoardSheet(room, f = "all") {
   const canAg = (p.chJoined || {})[room] && p.chJoined[room].showAg;
   const chips = [["all", "ทั้งหมด"], ["m", "ชาย"], ["f", "หญิง"]].concat(canAg ? [["ag", `รุ่น${p.sex === "m" ? "ชาย" : "หญิง"} ${agText(agCode(p))}`]] : []);
   const head = `<div class="cx-filt">${chips.map(([k, l]) => `<button class="${k === f ? "on" : ""}" data-chf="${k}">${l}</button>`).join("")}</div>`;
-  openSheet(`${d.em} ${d.full.replace("ในเดือนนี้", "")} · ${monthTH(room)}`, head + `<div class="mut small" style="text-align:center;padding:30px">กำลังโหลดตารางอันดับ…</div>`);
+  openSheet(`${d.em} ${d.full.replace("ในเดือนนี้", "")} · ${roomPeriod(room)}`, head + `<div class="mut small" style="text-align:center;padding:30px">กำลังโหลดตารางอันดับ…</div>`);
   const bind = () => document.querySelectorAll("#sheetBody [data-chf]").forEach(b => b.addEventListener("click", () => chBoardSheet(room, b.dataset.chf)));
   bind();
-  let b; try { b = await chApi(`/board?room=${encodeURIComponent(room)}&uid=${id.uid}&f=${f}`); } catch (e) { $("#sheetBody").innerHTML = head + `<div class="note warn">โหลดตารางไม่ได้ — ${esc(e.message)}</div>`; bind(); return; }
+  let b; try { b = await chBoardData(room, id.uid, f); } catch (e) { $("#sheetBody").innerHTML = head + `<div class="note warn">โหลดตารางไม่ได้ — ${esc(e.message)}</div>`; bind(); return; }
   const unit = d.unit, tgt = d.target, all = [...b.top], ids = new Set(all.map(r => r.rank));
   const row = r => `<div class="cx-lr ${r.me ? "me" : ""}"><span class="no">${r.rank}</span>${chAva(r, "a")}<span class="nm"><b>${esc(r.name)}${r.me ? " (คุณ)" : ""}</b><small>${r.sex ? (r.sex === "m" ? "ชาย" : "หญิง") + " " : ""}${agText(r.ag)}${tgt && r.value >= tgt ? " · ✅ ครบเป้า" : ""}</small></span>${tgt ? `<span class="bv"><i style="width:${Math.min(100, r.value / tgt * 100)}%"></i></span>` : ""}<span class="kv">${fmtRoom(room, r.value)}</span>${admin && !r.me ? `${r.av ? `<button class="del" title="ลบรูป" data-admav="${r.id}">🖼</button>` : ""}<button class="del" data-adm="${r.id}">✕</button>` : ""}</div>`;
   const pod = b.top.slice(0, 3), podH = pod.length ? `<div class="cx-podium">${[1, 0, 2].filter(i => pod[i]).map(i => { const r = pod[i]; return `<div class="cx-pd p${i + 1}">${i === 0 ? '<div style="font-size:20px">👑</div>' : ""}${chAva(r, "ava", i === 0 ? "width:60px;height:60px" : "")}<div class="nm">${esc(r.name)}${r.me ? " (คุณ)" : ""}</div><div class="v">${fmtRoom(room, r.value)} ${unit}</div><div class="blk">${i + 1}</div></div>`; }).join("")}</div>` : `<div class="mut small" style="text-align:center;padding:20px">ยังไม่มีใครในกลุ่มนี้</div>`;
@@ -1923,7 +1949,8 @@ async function chBoardSheet(room, f = "all") {
   const rn = document.querySelector("#sheetBody [data-chren]"); if (rn) rn.addEventListener("click", () => chJoinSheet(room));
   const lv = document.querySelector("#sheetBody [data-chleave]");
   if (lv) lv.addEventListener("click", async () => { if (!confirm("ออกจากห้องนี้? ยอดของคุณในตารางจะถูกลบ")) return;
-    try { await chApi("/leave", { uid: id.uid, key: id.key, room }); delete p.chJoined[room]; if (p.chCache) delete p.chCache[room]; save(); closeSheet(); render(); toast("ออกจากห้องแล้ว"); } catch (e) { toast("ทำไม่ได้ตอนนี้ ลองใหม่"); } });
+    const rs = isWtRoom(room) ? joinedRooms(p).filter(r => isWtRoom(r) && wtBlock(r.slice(0, 7)).s === wtBlock(room.slice(0, 7)).s) : [room];   // ห้องลดน้ำหนัก: ออกทุกเดือนในรอบ
+    try { for (const r of rs) { await chApi("/leave", { uid: id.uid, key: id.key, room: r }); delete p.chJoined[r]; if (p.chCache) delete p.chCache[r]; } save(); closeSheet(); render(); toast("ออกจากห้องแล้ว"); } catch (e) { toast("ทำไม่ได้ตอนนี้ ลองใหม่"); } });
 }
 function chAnalysisHtml(p, l) {
   const rooms = joinedRooms(p, l.date.slice(0, 7)); if (!rooms.length || !RUN_TYPES.includes(l.type)) return "";
@@ -1933,11 +1960,12 @@ function chAnalysisHtml(p, l) {
 }
 function chMonthEnd(p) {
   const done = p.chDone = p.chDone || {}, out = [];
-  joinedRooms(p).filter(r => r.slice(0, 7) < curMonth() && !done[r]).forEach(room => {
+  joinedRooms(p).filter(r => (isWtRoom(r) ? wtBlock(r.slice(0, 7)).e : r.slice(0, 7)) < curMonth() && !done[r]).forEach(room => {
+    if (isWtRoom(room) && joinedRooms(p).some(x => isWtRoom(x) && x > room && wtBlock(x.slice(0, 7)).s === wtBlock(room.slice(0, 7)).s)) { done[room] = 1; return; }   // รอบเดียวกันให้เหรียญครั้งเดียว (ห้องเดือนท้ายสุด)
     const d = roomDef(room), v = roomVal(p, room), c = (p.chCache || {})[room] || {}; done[room] = 1;
     if (d.target ? v >= d.target : c.rank && c.rank <= 3) {
       const k = "ch-" + room; p.badges = p.badges || [];
-      if (!p.badges.some(b => b.k === k)) { const a = { k, kind: "plan", medal: d.target ? "✓" : "#" + c.rank, title: `Finisher ชาเลนจ์ ${d.name} · ${monthTH(room)}`, sub: d.target ? `ทำได้ ${fmtRoom(room, v)} ${d.unit} จากเป้า ${fmtRoom(room, d.target)}` : `จบอันดับ ${c.rank} ของห้อง` };
+      if (!p.badges.some(b => b.k === k)) { const a = { k, kind: "plan", medal: d.target ? "✓" : "#" + c.rank, title: `Finisher ชาเลนจ์ ${d.name} · ${roomPeriod(room)}`, sub: d.target ? `ทำได้ ${fmtRoom(room, v)} ${d.unit} จากเป้า ${fmtRoom(room, d.target)}` : `จบอันดับ ${c.rank} ของห้อง` };
         p.badges.push({ ...a, d: TODAY }); out.push(a); }
     }
   });
@@ -3214,7 +3242,7 @@ function wtLog(date) {
       p.wt.logs = p.wt.logs.filter(x => x.d !== d && x.d !== date); p.wt.logs.push(Object.assign({ d, kg }, wa ? { waist: wa } : {}));
       const S = wtStats(p); p.weightKg = S.n.kg; save(); render(); track("wt-log");
       if (S.goal && S.n.kg <= S.goal && !p.wt.goalAt) { p.wt.goalAt = TODAY; save(); toast("🎉 ถึงเป้าแล้ว! เก่งมาก"); } else toast("บันทึกแล้ว");
-      if (CH_API && joinedRooms(p, curMonth()).some(r => r.endsWith(":wt4"))) chSync(p);
+      if (CH_API && joinedRooms(p).some(r => isWtRoom(r) && wtBlock(r.slice(0, 7)).s === wtBlock(curMonth()).s)) chSync(p);
       wtDash();
     });
   });
@@ -3258,14 +3286,15 @@ function wtDash() {
     <div class="card" style="padding:4px 12px;margin:12px 0"><div class="row" style="justify-content:space-between;padding:8px 0"><b>ประวัติ</b><span class="tiny mut">แตะเพื่อแก้</span></div>
       ${hist.map((x, i) => { const pv = S.L[S.L.length - 2 - i]; return `<button class="wt-row" data-wed="${x.d}"${i >= 12 ? ` data-more hidden` : ""}><span>${TH_DAY[dow(x.d)]} ${thDate(x.d)}</span><span><b style="font-family:Outfit">${kg1(x.kg)}</b> กก. ${pv ? `<span class="${pv.kg >= x.kg ? "dn" : "up"}">${sgn(pv.kg - x.kg)}</span>` : `<span class="tiny mut">เริ่ม</span>`}</span></button>`; }).join("")}
       ${hist.length > 12 ? `<button type="button" class="linkbtn" data-wmore style="display:block;margin:6px auto 10px">ดูทั้งหมด ${hist.length} ครั้ง ▾</button>` : ""}</div>
-    ${CH_API ? `<button class="btn ghost block" data-wroom style="margin-bottom:8px">🏆 ชาเลนจ์กลุ่ม "ลด 4% เดือนนี้" — ตารางโชว์แค่ % ไม่โชว์น้ำหนัก</button>` : ""}
+    ${CH_API ? `<button class="btn ghost block" data-wroom style="margin-bottom:8px">🏆 ชาเลนจ์กลุ่ม "ลด 6% ใน 3 เดือน" — ตารางโชว์แค่ % ไม่โชว์น้ำหนัก</button>` : ""}
     <div class="row" style="gap:8px"><button class="btn" style="flex:1" data-wlog>+ บันทึกน้ำหนัก</button><button class="btn" style="flex:1;background:#d65f8a" data-wsh>📸 ทำรูปแชร์</button></div>`, body => {
     body.querySelector("#wtRg").addEventListener("click", e => { const b = e.target.closest("[data-rg]"); if (!b) return; WTD.range = b.dataset.rg; body.querySelectorAll("[data-rg]").forEach(x => x.classList.toggle("on", x === b)); body.querySelector("#wtCh").innerHTML = wtChart(wtStats(p), WTD.range); });
     body.addEventListener("click", e => {
       const mo = e.target.closest("[data-wmore]"); if (mo) { body.querySelectorAll("[data-more]").forEach(x => x.hidden = false); mo.remove(); return; }
       const t = e.target.closest("[data-wed],[data-wlog],[data-wsh],[data-wset],[data-wroom]"); if (!t) return;
       if (t.dataset.wed) wtLog(t.dataset.wed); else if (t.hasAttribute("data-wlog")) wtLog(); else if (t.hasAttribute("data-wsh")) wtShare(); else if (t.hasAttribute("data-wset")) wtSetup();
-      else { const room = curMonth() + ":wt4"; (p.chJoined || {})[room] ? chBoardSheet(room) : chJoinSheet(room); }
+      else { const room = curMonth() + ":wt4", J = p.chJoined || {}, inB = joinedRooms(p).some(r => isWtRoom(r) && wtBlock(r.slice(0, 7)).s === wtBlock(curMonth()).s);
+        J[room] ? chBoardSheet(room) : inB ? (toast("กำลังพาเข้าห้องเดือนนี้…"), chSync(p, { after: () => chBoardSheet(room) })) : chJoinSheet(room); }
     });
   });
 }
