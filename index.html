@@ -310,6 +310,10 @@ body.lv-on{overflow:hidden}
 .lv-b.k.holding i{height:100%;transition:height 1.2s linear}
 .lv-b.k b,.lv-b.k span{position:relative;z-index:1}
 .lv-pz{text-align:center;color:#fbbf24;font-size:14px;margin-top:6px}
+.lv-ask{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:12px 0 0;padding:14px 16px;border-radius:18px;border:2px solid #3a4a40;background:#1b2a22;color:#e8f5ec;font:inherit;font-size:15px;cursor:pointer;touch-action:manipulation}
+.lv-ask b{font-size:22px}.lv-ask small{color:#9fb8a9;font-size:12px}
+.lv-ask.on{background:#c6f432;color:#14231a;border-color:#c6f432;animation:lvAskP 1s ease-in-out infinite}.lv-ask.on small{color:#2c4a1a}
+@keyframes lvAskP{50%{box-shadow:0 0 0 8px rgba(198,244,50,.25)}}
 .lv-run.paused .lv-big b,.lv-run.paused .lv-ringc b{opacity:.55}
 .lv-gap{position:absolute;inset:0;background:rgba(5,10,7,.7);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding-top:22vh;z-index:3}
 .lv-gap>div{background:#e5484d;color:#fff;border-radius:22px;padding:18px;margin:0 14px;text-align:center;box-shadow:0 14px 40px rgba(229,72,77,.4)}
@@ -558,7 +562,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v75</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v76</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -2186,7 +2190,8 @@ function lvProgress() {
   const t = lvEl(), sdist = st.d - st.ss.d, stt = t - st.ss.t, sd = st.sd;
   while (st.d >= (st.splits.length + 1) * 1000) {                    // แยกรายกิโล
     const sec = Math.round(t - st.splits.reduce((a, b) => a + b, 0)); st.splits.push(sec);
-    if (c.announce === "km" && !["work", "rest"].includes(s.k)) lvSay(`${st.splits.length} กิโลเมตร. เวลา ${lvDS(t)}. เพซกิโลนี้ ${lvPS(sec)}`);
+    if (c.announce === "km" && !["work", "rest"].includes(s.k)) { const n = st.splits.length, prev = st.splits[n - 2], tr = prev ? (sec < prev - 4 ? " เร็วกว่ากิโลก่อน" : sec > prev + 4 ? " ช้ากว่ากิโลก่อน" : " คงที่ดีมาก") : "";
+      lvSay(`${n} กิโลเมตร. เวลา ${lvDS(t)}. เพซกิโลนี้ ${lvPS(sec)}${tr}${n % 3 === 0 ? ". " + ["เก่งมาก ไปต่อ!", "จังหวะดี รักษาไว้", "ทุกก้าวคือชัยชนะ"][n / 3 % 3] : ""}`); }
   }
   const nx = st.steps[st.si + 1];
   if (s.k === "work") {
@@ -2202,10 +2207,66 @@ function lvProgress() {
     if (s.dur > 20 && left <= 10.5 && left > 4 && !sd.c10) { sd.c10 = 1; lvSay(toWork ? "อีก 10 วินาที เตรียมตัว" : "อีก 10 วินาที"); }
     if (toWork) [3, 2, 1].forEach(n => { if (left <= n + 0.4 && left > n - 0.6 && !sd["c" + n]) { sd["c" + n] = 1; lvSay(String(n)); lvBuzz(80); } });
     if (left <= 0) return lvNext();
+  } else if (s.k === "run" && s.goal >= 3000 && s.goal - st.d <= 1000 && s.goal > st.d && !sd.last1) {
+    sd.last1 = 1; lvSay("อีก 1 กิโลเมตร ถึงเป้าวันนี้ สู้ ๆ");
   } else if (s.k === "run" && s.goal && st.d >= s.goal && !sd.goal) {
     sd.goal = 1; lvBuzz([200, 100, 200]); lvSay(`ครบ ${lvDist(s.goal)} ตามเป้าแล้ว เยี่ยมมาก! วิ่งต่อได้ หรือกดค้างปุ่มหยุดเพื่อจบ`);
   }
   lvAlert(s, t, stt);
+}
+/* ---- ถามโค้ชด้วยเสียง (ฟังภาษาไทยในเครื่อง ตอบด้วยเสียง ไม่ใช้เน็ต/AI) ---- */
+const lvAskOK = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+function lvAskUI() { if (!LV.rec) musDuck(false); const b = document.getElementById("lvAsk"); if (!b) return; b.classList.toggle("on", !!LV.rec);
+  b.querySelector("span").innerHTML = LV.rec ? "กำลังฟัง… พูดได้เลย<br><small>แตะอีกครั้งเพื่อยกเลิก</small>" : "แตะแล้วถามโค้ช<br><small>เช่น “เพซเท่าไหร่” “เหลืออีกเท่าไหร่” “สรุป”</small>"; }
+function lvAsk() {
+  if (LV.rec) { try { LV.rec.abort(); } catch (e) {} LV.rec = null; return lvAskUI(); }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR || !LV.st) return;
+  try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+  const r = new SR(); r.lang = "th-TH"; r.interimResults = false; r.maxAlternatives = 3; r.continuous = false;
+  let got = false;
+  r.onresult = e => { got = true; const alts = [...e.results[0]].map(a => a.transcript); LV.rec = null; lvAskUI(); lvAnswer(alts); };
+  r.onerror = e => { LV.rec = null; lvAskUI(); if (e.error === "not-allowed" || e.error === "service-not-allowed") lvSay("ยังไม่ได้อนุญาตไมโครโฟน ไปเปิดในการตั้งค่าเบราว์เซอร์ก่อนนะ", true); else if (e.error !== "aborted") lvSay("ไม่ได้ยินชัด ลองถามใหม่อีกที", true); };
+  r.onend = () => { if (LV.rec === r) { LV.rec = null; lvAskUI(); if (!got) lvSay("ไม่ได้ยินชัด ลองถามใหม่อีกที", true); } };
+  try { r.start(); LV.rec = r; lvBuzz(40); musDuck(true); lvAskUI(); } catch (e) { LV.rec = null; lvAskUI(); }
+}
+function lvAnswer(alts) {
+  const st = LV.st; if (!st) return;
+  const q = alts.join(" ").replace(/\s+/g, ""), has = re => re.test(q);
+  const el = document.getElementById("lvSaid"); if (el) el.textContent = "🎤 “" + alts[0] + "”";
+  const s = st.steps[st.si], nx = st.steps[st.si + 1], t = lvEl(), stt = t - st.ss.t, sdist = st.d - st.ss.d, p = lvPace();
+  const paceTxt = () => { const cur = p && p !== Infinity && p < 1200 ? `เพซตอนนี้ ${lvPS(p)}` : "ตอนนี้ยังจับเพซไม่ได้ เดินหรือหยุดอยู่";
+    const avg = st.d > 100 ? `. เฉลี่ยทั้งหมด ${lvPS(t / st.d * 1000)}` : "";
+    const z = s.lo ? `. เป้า ${lvPS(s.lo)} ถึง ${lvPS(s.hi)}${p && p < 1200 ? (p > s.hi + 5 ? " ช้ากว่าเป้า เร่งขึ้นนิดนึง" : p < s.lo - 5 ? " เร็วกว่าเป้า ผ่อนลงหน่อย" : " อยู่ในเป้า ดีมาก") : ""}` : "";
+    return cur + avg + z; };
+  const name = x => x.k === "wu" ? "วอร์มอัพ" : x.k === "cd" ? "คูลดาวน์" : x.k === "rest" ? (x.mode === "walk" ? "เดินพัก" : "จ็อกพัก") : x.k === "work" ? (x.of > 1 ? `วิ่งเร็วเที่ยวที่ ${x.rep} จาก ${x.of}` : "เทมโป") : x.k === "over" ? "จบโปรแกรม" : "วิ่ง";
+  const amt = x => x.dist ? lvDist(x.dist) : x.dur ? lvDS(x.dur) : x.goal ? lvDist(x.goal) : "";
+  const leftTxt = () => {
+    let a;
+    if (s.k === "work" && s.dist) a = `${name(s)} เหลืออีก ${lvDist(Math.max(0, s.dist - sdist))}`;
+    else if (s.dur) a = `${name(s)} เหลืออีก ${lvDS(Math.max(0, s.dur - stt))}`;
+    else if (s.goal) a = s.goal > st.d ? `อีก ${lvDist(s.goal - st.d)} ถึงเป้า ${lvDist(s.goal)}` : `ครบเป้าแล้ว วิ่งไป ${lvDist(st.d)}`;
+    else a = `วิ่งไปแล้ว ${lvDist(st.d)}`;
+    const reps = st.steps.filter((x, i) => i > st.si && x.k === "work").length;
+    const tempo = st.steps.some((x, i) => i > st.si && x.k === "work" && x.of === 1);
+    return a + (tempo ? ". หลังจากนี้มีช่วงเทมโปรออยู่" : reps ? `. หลังจากนี้มีวิ่งเร็วอีก ${reps} เที่ยว` : ""); };
+  const nextTxt = () => nx && nx.k !== "over" ? `ถัดไป ${name(nx)} ${amt(nx)}` : "ช่วงนี้เป็นช่วงสุดท้ายแล้ว";
+  const sumTxt = () => `ตอนนี้${name(s)}. วิ่งไป ${lvDist(st.d)} เวลา ${lvDS(t)}. ${paceTxt()}. ${leftTxt()}`;
+  let a;
+  if (has(/หยุดก่อน|หยุดชั่วคราว|พักก่อน|หยุดเวลา/)) { if (st.segAt) lvPause(); return; }
+  if (has(/วิ่งต่อ|ไปต่อ|เริ่มต่อ|ต่อเลย/)) { if (!st.segAt) lvPause(); return; }
+  if (has(/สรุป|สถานะ|เป็นไง|ยังไงบ้าง|ทั้งหมด/)) a = sumTxt();
+  else if (has(/ต่อไป|ถัดไป|ช่วงหน้า|ต่อจากนี้|อะไรต่อ/)) a = nextTxt();
+  else if (has(/เหลือ|อีกกี่|อีกเท่า|อีกนาน|อีกไกล|ถึงยัง|เมื่อไหร่จะ|อีกนิด/)) a = leftTxt();
+  else if (has(/เพซ|เพส|pace|เพ็ซ|ความเร็ว|เร็วไป|ช้าไป|เร็วไหม|ช้าไหม/i)) a = paceTxt();
+  else if (has(/หัวใจ|ชีพจร|bpm/i)) a = "แอพบนมือถือวัดหัวใจไม่ได้ ดูที่นาฬิกาได้เลย. ถ้ายังพูดเป็นประโยคได้ แปลว่าวิ่งสบาย ถ้าพูดได้แค่ทีละคำ แปลว่าหนักแล้ว";
+  else if (has(/กี่โมง|เวลาเท่าไหร่ตอนนี้|นาฬิกา/)) a = `ตอนนี้ ${lvClock(Date.now()).replace(":", " นาฬิกา ")} นาที`;
+  else if (has(/เที่ยว|รอบ/)) { const done = st.reps.length, all = st.steps.filter(x => x.k === "work").length; a = all > 1 ? `วิ่งเร็วไปแล้ว ${done} เที่ยว จาก ${all} เที่ยว${st.reps.length ? `. เที่ยวล่าสุดเพซ ${lvPS(st.reps[st.reps.length - 1].pace)}` : ""}` : sumTxt(); }
+  else if (has(/ระยะ|กี่โล|กิโล|กี่กม|ไปได้|วิ่งไป|ไกล|เมตร/)) a = `วิ่งไปแล้ว ${lvDist(st.d)}`;
+  else if (has(/เวลา|กี่นาที|นาน|ชั่วโมง/)) a = `เวลารวม ${lvDS(t)}`;
+  else if (has(/เหนื่อย|ไม่ไหว|ล้า|เจ็บ|ปวด/)) a = has(/เจ็บ|ปวด/) ? "ถ้าเจ็บแปลบ ๆ หรือปวดผิดปกติ หยุดเดินก่อนนะ อย่าฝืน. ถ้าแค่ล้า ลดความเร็วลงหายใจลึก ๆ" : "ลดความเร็วลงหน่อย หายใจลึก ๆ ยาว ๆ ไหล่ผ่อนคลาย. อีกนิดเดียว สู้ ๆ";
+  else if (has(/สู้|กำลังใจ|ปลุกใจ/)) a = ["ทุกก้าวคือชัยชนะ เก่งมาก!", "รักษาจังหวะไว้ คุณทำได้ดีมาก", "อีกนิดเดียว เส้นชัยรออยู่"][Math.floor(t) % 3];
+  else a = `ฟังไม่แน่ใจ เลยสรุปให้นะ. ${sumTxt()}`;
+  lvSay(a, true);
 }
 function lvStepMsg(s) {
   if (!s) return "";
@@ -2415,6 +2476,7 @@ function lvRunUI() {
       <button type="button" class="lv-b k" id="lvStop"><b>■</b><span>กดค้างเพื่อจบ</span><i></i></button>
     </div>
     ${paused ? `<div class="lv-pz">หยุดชั่วคราว — เวลาไม่เดิน</div>` : ""}
+    ${lvAskOK() ? `<button type="button" class="lv-ask${LV.rec ? " on" : ""}" data-lv="ask" id="lvAsk"><b>🎤</b><span>${LV.rec ? "กำลังฟัง… พูดได้เลย" : "แตะแล้วถามโค้ช"}<br><small>${LV.rec ? "แตะอีกครั้งเพื่อยกเลิก" : "เช่น “เพซเท่าไหร่” “เหลืออีกเท่าไหร่” “สรุป”"}</small></span></button>` : ""}
     ${LV.gapShow ? `<div class="lv-gap"><div><b>📡 สัญญาณ GPS ขาดหาย ${LV.gapShow} วินาที</b><p>ดูเหมือนจอถูกล็อกหรือสลับแอป ระยะช่วงนั้นคิดเป็นเส้นตรง อาจขาดไปบ้าง — เปิดแอปค้างไว้นะ</p><button type="button" data-lv="gapok">วิ่งต่อ</button></div></div>` : ""}
   </div>`;
   lvGpsUI(); lvLockUI(); lvUpd();
@@ -2540,6 +2602,7 @@ function lvBind() {
     else if (a === "voice") lvSay("สวัสดีครับ เสียงดังชัดไหม ถ้าได้ยินแบบนี้ พร้อมวิ่งแล้ว", true);
     else if (a === "start") lvCountdown();
     else if (a === "pause") lvPause();
+    else if (a === "ask") lvAsk();
     else if (a === "skip") lvNext();
     else if (a === "gapok") { LV.gapShow = 0; lvWake(); lvRunUI(); }
     else if (a === "discard") { if (confirm("ทิ้งผลวิ่งนี้? (ลบแล้วกู้คืนไม่ได้)")) lvDiscard(); }
