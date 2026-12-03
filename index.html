@@ -562,7 +562,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v76</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v77</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -4836,7 +4836,7 @@ function openSession(key) {
     ${logs.length ? `<div class="flabel">ผลที่ส่งแล้ว</div><div class="card" style="padding:4px 14px">${logs.map(l => `<div class="item" data-act="analysis" data-id="${l.id}"><div class="grow small">${l.type === "fit" ? `💃 ${esc(l.time)} · ${(l.fit && l.fit.kcal) || 0} kcal` : `${fmtKm(+l.km)} กม. ${esc(l.time)}`} · RPE ${l.rpe}</div><span class="linkbtn">ดูวิเคราะห์ ›</span></div>`).join("")}</div>` : ""}
     <div class="btns">
       ${s.date === TODAY && RUN_TYPES.includes(v.type) && v.type !== "race" ? `<button class="btn" style="background:#14231a;color:#d9f99d" data-act="live" data-key="${s.key}">▶ วิ่งสดตามนัดนี้</button>` : ""}
-      ${RUN_TYPES.includes(v.type) && v.type !== "race" && s.date >= TODAY ? `<button class="btn line" data-act="watchSend" data-key="${s.key}">⌚ ส่งไปนาฬิกา Garmin</button>` : ""}
+      ${RUN_TYPES.includes(v.type) && s.date >= TODAY ? `<button class="btn line" data-act="watchSend" data-key="${s.key}">⌚ ส่งไปนาฬิกา Garmin</button>` : ""}
       ${s.type === "fit" && FIT_CAT[s.cat] ? `<button class="btn" style="background:linear-gradient(135deg,#ff6b8b,#ff9a5a);color:#fff" data-act="fitGo" data-key="${s.key}">▶ เริ่มเลย (ทำตามท่า)</button>` : ""}
       ${s.type !== "rest" && s.type !== "fit" ? `<button class="btn" data-act="openLog" data-key="${s.key}">ส่งผลซ้อม</button>` : ""}
       ${s.type !== "gym" ? `<button class="btn ghost" data-act="editSession" data-key="${s.key}">แก้นัดนี้</button>` : ""}
@@ -4851,7 +4851,19 @@ function watchWorkout(s) {
   const v = view(s), pr = c.lo && c.hi ? ` @ ${fmtPace(c.lo)}-${fmtPace(c.hi)}` : "";
   const t = c.type === "tempo" ? `Tempo ${c.tempoMin} min` : c.type === "interval" ? `${c.reps}x${c.by === "m" ? (c.repM >= 1000 ? +(c.repM / 1000).toFixed(1) + "km" : c.repM + "m") : (c.repSec >= 60 && c.repSec % 60 === 0 ? c.repSec / 60 + "min" : c.repSec + "s")}` : `${v.type === "long" ? "Long" : v.type === "quality" ? "Run" : "Easy"} ${c.goalKm ? fmtKm(c.goalKm) + " km" : ""}`.trim();
   const sub = (c.type === "interval" || c.type === "tempo") ? `WU ${Math.round(c.wu / 60)}' ${c.type === "interval" && c.restSec ? "rest " + (c.restSec >= 60 ? +(c.restSec / 60).toFixed(1) + "'" : c.restSec + "s") + " " : ""}CD ${Math.round(c.cd / 60)}'${pr}` : pr.replace(" @ ", "pace ");
-  return { v: 1, key: s.key, date: s.date, t, sub: sub.trim(), steps };
+  if (v.type === "race") {          // วันแข่ง: วิ่งตามระยะแข่ง เพซเป้าจากเวลาเป้าหมาย (±5 วิ)
+    const rc = (P().races || []).find(x => x.id === (s.raceId || v.raceId)), km = +(v.km || (rc && rc.km) || 0), tp = rc && rc.target && km ? rc.target / km : 0;
+    const st = { k: "run" }; if (km) st.goal = Math.round(km * 1000); if (tp && !(rc && rc.trail)) { st.lo = Math.round(tp - 5); st.hi = Math.round(tp + 5); }
+    return { v: 1, key: s.key, date: s.date, t: `Race ${km ? fmtKm(km) + " km" : ""}`.trim(), sub: st.lo ? `pace ${fmtPace(st.lo)}-${fmtPace(st.hi)}` : "", steps: [st], fuel: watchFuel(v.type) };
+  }
+  return { v: 1, key: s.key, date: s.date, t, sub: sub.trim(), steps, fuel: watchFuel(v.type) };
+}
+// จุดเติมพลังบนนาฬิกา [เมตรที่เตือน, ธง, กม.] ธง 1=เกลือแร่ 2=เจล 4=คาร์บเชิงเดี่ยว (กล้วยหอม) · เตือนก่อนถึงจุด 0.5 กม.
+// ทุกการวิ่ง: เกลือแร่ทุก 4 กม. + เจล กม. 6/12/18/24/30/36/40 · อีซี่รัน/ฟื้นตัว: ใช้คาร์บเชิงเดี่ยว (กล้วย) แทนเจล
+function watchFuel(type) {
+  const carb = type === "easy" || type === "recovery" ? 4 : 2;          // อีซี่/ฟื้นตัว = คาร์บเชิงเดี่ยว · ที่เหลือทุกแบบ (ลองรัน เทมโป อินเทอร์วัล แข่ง) = เจล
+  const M = {}; for (let k = 4; k <= 40; k += 4) M[k] = 1; [6, 12, 18, 24, 30, 36, 40].forEach(k => M[k] = (M[k] || 0) | carb);
+  return Object.keys(M).map(Number).sort((a, b) => a - b).map(k => [k * 1000 - 500, M[k], k]);
 }
 function watchSheet(key) {
   const p = P(), wc = p.watch && p.watch.code;
