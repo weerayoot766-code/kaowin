@@ -562,7 +562,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v77</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v78</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -1080,16 +1080,24 @@ function generate(p) {
       if (bHere && Math.abs(diffDays(date, bHere.date)) <= 2) return;     // ไม่เล่นเวทติดวันงานรอง
       wk.sessions.push({ type: "gym", detail: phase === "taper" || deload ? GYM.light : p.gymStyle === "full" && date >= (p.gymFrom || "") ? (k % 2 ? GYM.FB : GYM.FA) : (k % 2 ? GYM.B : GYM.A), date });
     });
+    // วันแอโรบิก (ตั้งใน ข้อมูลพื้นฐาน) — เป็นนัดเสริม ไม่แทนที่วันวิ่ง · งดวันแข่งและวันก่อนแข่ง · ช่วง taper/deload ลดเวลา
+    [...(p.aeroDays || [])].map(Number).sort((a, b) => a - b).forEach(d => {
+      const date = addDays(ws, d), mins = +p.aeroMins || 30, lv = +p.aeroLv || 2;
+      if (date < (p.aeroFrom || "")) return;                       // เริ่มนับตั้งแต่วันที่ตั้งค่า ไม่ย้อนไปเป็น "พลาดนัด"
+      if (wk.sessions.some(x => x.type === "race" && diffDays(date, x.date) >= 0 && diffDays(date, x.date) <= 1)) return;
+      const easy = phase === "taper" || deload, m = easy ? Math.max(15, Math.round(mins * 0.6 / 5) * 5) : mins, l = easy ? Math.min(lv, 1) : lv, C = FIT_CAT.aerobic;
+      wk.sessions.push({ type: "fit", aero: true, cat: "aerobic", lv: l, mins: m, detail: `${C.ic} ${C.n} · ${FIT_LV[l].n} · ${m} นาที${easy ? " (เบาลงช่วงพัก)" : ""}`, date });
+    });
     Object.entries(p.overrides || {}).forEach(([date, o]) => {
       if (date < ws || date > wk.end) return;
-      wk.sessions = wk.sessions.filter(s => !(s.date === date && s.type !== "gym"));
+      wk.sessions = wk.sessions.filter(s => !(s.date === date && s.type !== "gym" && !s.aero));
       wk.sessions.push(o.type === "rest" ? { type: "rest", detail: "พัก (แก้แล้ว)", date, edited: true } : { ...o, date, edited: true });
     });
     wk.sessions.forEach(s => {
-      s.wi = i; s.day = dow(s.date); s.key = (s.type === "gym" ? "g-" : "r-") + s.date;
+      s.wi = i; s.day = dow(s.date); s.key = (s.type === "gym" ? "g-" : s.aero ? "a-" : "r-") + s.date;
       if (!s.shoe && s.type !== "fit") s.shoe = pickShoe(p, s, phase);
     });
-    wk.sessions.sort((a, b) => a.date.localeCompare(b.date) || (a.type === "gym" ? -1 : 1));
+    wk.sessions.sort((a, b) => a.date.localeCompare(b.date) || (a.type === "gym" ? -1 : b.type === "gym" ? 1 : a.aero ? 1 : b.aero ? -1 : 0));
     if (trail || wk.sessions.some(s => s.dplus)) wk.vert = Math.round(wk.sessions.reduce((t, s) => t + (s.type === "race" ? 0 : +s.dplus || 0), 0) / 50) * 50;
     out.push(wk);
   }
@@ -4329,7 +4337,7 @@ function weekRows(w, nextKey) {
   const rows = w.sessions.map(s => ({ d: s.date, h: sessRow(s, nextKey && s.key === nextKey) }));
   for (let i = 0; i < 7; i++) {
     const d = addDays(w.start, i); if (d > w.end || d < TODAY) continue;
-    if (w.sessions.some(s => s.date === d && s.type !== "gym")) continue;
+    if (w.sessions.some(s => s.date === d && s.type !== "gym" && !s.aero)) continue;
     rows.push({ d, add: 1, h: `<div class="sess add" data-act="addDay" data-date="${d}"><div class="day"><b>${TH_DAY[dow(d)]}</b><span>${thDate(d)}</span></div><div><span class="addb">＋ เพิ่มนัด (วิ่ง / แอโรบิก)</span></div></div>` });
   }
   return rows.sort((a, b) => a.d.localeCompare(b.d) || (a.add || 0) - (b.add || 0)).map(r => r.h).join("");
@@ -4352,6 +4360,9 @@ function renderWelcome() {
     <label class="f">วัน Long Run<select name="longDay">${TH_DAY_FULL.map((d, i) => `<option value="${i}" ${+p.longDay === i ? "selected" : ""}>${d}</option>`).join("")}</select></label>
     <div class="flabel">วันเล่นเวท (ไม่เล่นให้เว้นว่าง)</div>${dayChips("gymDays", (p.gymDays || []).map(Number))}
     <label class="f">แบบเวท<select name="gymStyle"><option value="legs" ${p.gymStyle !== "full" ? "selected" : ""}>🦵 เวทขา (เน้นช่วยวิ่ง)</option><option value="full" ${p.gymStyle === "full" ? "selected" : ""}>💪 เวททั้งตัว (ขา + อก หลัง ไหล่)</option></select></label>
+    <div class="flabel">วันแอโรบิก (ไม่เล่นให้เว้นว่าง · ทำวันเดียวกับวันวิ่งได้)</div>${dayChips("aeroDays", (p.aeroDays || []).map(Number))}
+    <div class="grid2"><label class="f">แอโรบิกครั้งละ<select name="aeroMins">${[15, 20, 30, 40, 45, 60].map(m => `<option value="${m}" ${(+p.aeroMins || 30) === m ? "selected" : ""}>${m} นาที</option>`).join("")}</select></label>
+      <label class="f">ความหนัก<select name="aeroLv">${Object.entries(FIT_LV).map(([k, v]) => `<option value="${k}" ${(+p.aeroLv || 2) === +k ? "selected" : ""}>${v.n}</option>`).join("")}</select></label></div>
     <button class="btn block" type="submit">ถัดไป: ตั้งเป้ารายการแข่ง</button>
   </form>
   <div class="tiny mut" style="text-align:center">ใส่รูป PB VO2max รองเท้า และรายละเอียดอื่นได้ภายหลังในแท็บ “ฉัน” · เคยใช้แล้ว? <button class="linkbtn" data-act="import">นำเข้าข้อมูล</button></div>`;
@@ -4712,6 +4723,9 @@ function renderProfile() {
     <label class="f">วัน Long Run<select name="longDay">${TH_DAY_FULL.map((d, i) => `<option value="${i}" ${+p.longDay === i ? "selected" : ""}>${d}</option>`).join("")}</select></label>
     <div class="flabel">วันเล่นเวท (ไม่เล่นให้เว้นว่าง)</div>${dayChips("gymDays", (p.gymDays || []).map(Number))}
     <label class="f">แบบเวท<select name="gymStyle"><option value="legs" ${p.gymStyle !== "full" ? "selected" : ""}>🦵 เวทขา (เน้นช่วยวิ่ง)</option><option value="full" ${p.gymStyle === "full" ? "selected" : ""}>💪 เวททั้งตัว (ขา + อก หลัง ไหล่)</option></select></label>
+    <div class="flabel">วันแอโรบิก (ไม่เล่นให้เว้นว่าง · ทำวันเดียวกับวันวิ่งได้)</div>${dayChips("aeroDays", (p.aeroDays || []).map(Number))}
+    <div class="grid2"><label class="f">แอโรบิกครั้งละ<select name="aeroMins">${[15, 20, 30, 40, 45, 60].map(m => `<option value="${m}" ${(+p.aeroMins || 30) === m ? "selected" : ""}>${m} นาที</option>`).join("")}</select></label>
+      <label class="f">ความหนัก<select name="aeroLv">${Object.entries(FIT_LV).map(([k, v]) => `<option value="${k}" ${(+p.aeroLv || 2) === +k ? "selected" : ""}>${v.n}</option>`).join("")}</select></label></div>
     <label class="f">เริ่มแผนสัปดาห์ของวันที่<input type="date" name="planStart" value="${esc(p.planStart)}"></label>
     <button class="btn block" type="submit">บันทึกและสร้างตารางใหม่</button>
   </form>
@@ -4839,7 +4853,8 @@ function openSession(key) {
       ${RUN_TYPES.includes(v.type) && s.date >= TODAY ? `<button class="btn line" data-act="watchSend" data-key="${s.key}">⌚ ส่งไปนาฬิกา Garmin</button>` : ""}
       ${s.type === "fit" && FIT_CAT[s.cat] ? `<button class="btn" style="background:linear-gradient(135deg,#ff6b8b,#ff9a5a);color:#fff" data-act="fitGo" data-key="${s.key}">▶ เริ่มเลย (ทำตามท่า)</button>` : ""}
       ${s.type !== "rest" && s.type !== "fit" ? `<button class="btn" data-act="openLog" data-key="${s.key}">ส่งผลซ้อม</button>` : ""}
-      ${s.type !== "gym" ? `<button class="btn ghost" data-act="editSession" data-key="${s.key}">แก้นัดนี้</button>` : ""}
+      ${s.type !== "gym" && !s.aero ? `<button class="btn ghost" data-act="editSession" data-key="${s.key}">แก้นัดนี้</button>` : ""}
+      ${s.aero ? `<div class="tiny mut" style="text-align:center">เปลี่ยนวัน/เวลาแอโรบิกได้ที่ ฉัน → ข้อมูลพื้นฐาน</div>` : ""}
       ${s.edited ? `<button class="btn line" data-act="resetSession" data-date="${s.date}">${s.type === "fit" ? "ลบนัดนี้ / คืนค่าตามแผนเดิม" : "คืนค่าตามแผนเดิม"}</button>` : ""}
     </div>`);
 }
@@ -5321,7 +5336,7 @@ function openLog(key) {
     const fill = (date, prefer) => {
       const w = W.find(x => x.start <= date && date <= x.end), opts = w ? w.sessions.filter(s => s.type !== "rest") : [];
       F.sessionKey.innerHTML = `<option value="">นอกตาราง / วิ่งเพิ่ม</option>` + opts.map(s => `<option value="${s.key}">${TH_DAY[s.day]} ${thDate(s.date)} · ${TYPE_LABEL[view(s).type]} ${esc(view(s).detail)}</option>`).join("");
-      const m = prefer ? opts.find(s => s.key === prefer) : opts.find(s => s.date === date && s.type !== "gym" && !logsFor(s).length) || opts.find(s => s.date === date);
+      const m = prefer ? opts.find(s => s.key === prefer) : opts.find(s => s.date === date && s.type !== "gym" && !s.aero && !logsFor(s).length) || opts.find(s => s.date === date);
       F.sessionKey.value = m ? m.key : ""; apply();
     };
     let ocr = null, mode = "manual", picked = [], editNums = false;
@@ -5744,16 +5759,17 @@ document.addEventListener("submit", e => {
     if (runDays.length < 2) return toast("เลือกวันวิ่งอย่างน้อย 2 วัน");
     let longDay = +F.longDay.value; if (!runDays.includes(longDay)) longDay = runDays[runDays.length - 1];
     Object.assign(p, { name: F.name.value.trim(), level: F.level.value, weeklyKm: parseFloat(F.weeklyKm.value) || 0, runDays, longDay,
-      gymDays: [...e.target.querySelectorAll("input[name=gymDays]:checked")].map(x => +x.value), gymStyle: F.gymStyle ? F.gymStyle.value : "legs", planStart: mondayOf(TODAY), startedOn: TODAY, onboarded: true });
+      gymDays: [...e.target.querySelectorAll("input[name=gymDays]:checked")].map(x => +x.value), gymStyle: F.gymStyle ? F.gymStyle.value : "legs", aeroDays: [...e.target.querySelectorAll("input[name=aeroDays]:checked")].map(x => +x.value), aeroMins: F.aeroMins ? +F.aeroMins.value : 30, aeroLv: F.aeroLv ? +F.aeroLv.value : 2, aeroFrom: TODAY, planStart: mondayOf(TODAY), startedOn: TODAY, onboarded: true });
     save(); render(); raceForm(); return;
   }
   if (e.target.id !== "meForm") return;
-  e.preventDefault(); const F = e.target.elements, p = P();
+  e.preventDefault(); const F = e.target.elements, p = P(); p._aeroPrev = String(p.aeroDays || []);
   const runDays = [...e.target.querySelectorAll("input[name=runDays]:checked")].map(x => +x.value);
   if (runDays.length < 2) return toast("เลือกวันวิ่งอย่างน้อย 2 วัน");
   let longDay = +F.longDay.value; if (!runDays.includes(longDay)) longDay = runDays[runDays.length - 1];
   Object.assign(p, { name: F.name.value.trim() || "นักวิ่ง", sex: F.sex.value, birthYear: F.birthYear.value.trim(), weightKg: F.weightKg.value.trim(), level: F.level.value,
-    weeklyKm: parseFloat(F.weeklyKm.value) || 0, runDays, longDay, gymDays: [...e.target.querySelectorAll("input[name=gymDays]:checked")].map(x => +x.value), gymStyle: F.gymStyle ? F.gymStyle.value : p.gymStyle, planStart: F.planStart.value || mondayOf(TODAY) });
+    weeklyKm: parseFloat(F.weeklyKm.value) || 0, runDays, longDay, gymDays: [...e.target.querySelectorAll("input[name=gymDays]:checked")].map(x => +x.value), gymStyle: F.gymStyle ? F.gymStyle.value : p.gymStyle, aeroDays: [...e.target.querySelectorAll("input[name=aeroDays]:checked")].map(x => +x.value), aeroMins: F.aeroMins ? +F.aeroMins.value : 30, aeroLv: F.aeroLv ? +F.aeroLv.value : 2, planStart: F.planStart.value || mondayOf(TODAY) });
+  if (String(p.aeroDays) !== String(p._aeroPrev)) p.aeroFrom = TODAY; delete p._aeroPrev;
   save(); render(); toast("บันทึกแล้ว · สร้างตารางใหม่"); if (CH_API) chSync(p);
 });
 $("#sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
