@@ -562,7 +562,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v78</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v79</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -4694,6 +4694,22 @@ function renderMe() {
   const seg = `<div class="seg" style="margin-top:4px"><button data-act="meTab" data-v="profile" class="${meTab === "profile" ? "on" : ""}"><span>โปรไฟล์ & PB</span></button><button data-act="meTab" data-v="shoes" class="${meTab === "shoes" ? "on" : ""}"><span>รองเท้า</span></button></div>`;
   return seg + (meTab === "shoes" ? renderShoes() : renderProfile());
 }
+function fuelCardHtml(p) {
+  const c = p.fuelCfg || {}, d = FUEL_DEF, cf = fuelCfg(p);
+  return `<form class="card" id="fuelForm" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between;align-items:center"><b>⛽ เติมพลังระหว่างวิ่ง</b><span class="tiny ${cf.custom ? "" : "mut"}">${cf.custom ? "ตั้งเอง" : "ใช้ค่าแนะนำ"}</span></div>
+    <p class="tiny mut" style="margin:4px 0 10px">นาฬิกา Garmin จะสั่นเตือนตามกิโลที่ตั้ง · <b>เว้นว่าง = ใช้ค่าแนะนำของแอพ</b> · พิมพ์ 0 = ไม่เตือน</p>
+    <label class="f">🧂 เกลือแร่ ที่กิโล<input name="salt" inputmode="decimal" value="${esc(c.salt || "")}" placeholder="${d.salt.join(", ")}"></label>
+    <label class="f">⚡ เจล / พลังงาน ที่กิโล<input name="gel" inputmode="decimal" value="${esc(c.gel || "")}" placeholder="${d.gel.join(", ")}"></label>
+    <div class="grid2">
+      <label class="f">อีซี่รัน / ฟื้นตัว ใช้<select name="easy"><option value="">ค่าแนะนำ (กล้วย/คาร์บ)</option><option value="carb" ${c.easy === "carb" ? "selected" : ""}>🍌 กล้วย / คาร์บเชิงเดี่ยว</option><option value="gel" ${c.easy === "gel" ? "selected" : ""}>⚡ เจล เหมือนวันอื่น</option><option value="off" ${c.easy === "off" ? "selected" : ""}>ไม่เตือนพลังงาน (เกลือแร่อย่างเดียว)</option></select></label>
+      <label class="f">เตือนล่วงหน้า<select name="lead"><option value="">ค่าแนะนำ (0.5 กม.)</option>${[[0, "ตรงกิโลพอดี"], [0.2, "200 ม."], [0.3, "300 ม."], [0.5, "500 ม."], [1, "1 กม."]].map(([v, t]) => `<option value="${v}" ${c.lead !== "" && c.lead != null && +c.lead === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    </div>
+    <div class="tiny mut" style="margin:2px 0 10px">ตอนนี้: เกลือแร่ ${cf.salt.length ? "กม. " + cf.salt.join(", ") : "ไม่เตือน"} · พลังงาน ${cf.gel.length ? "กม. " + cf.gel.join(", ") : "ไม่เตือน"} · เตือนก่อน ${cf.lead ? fmtKm(cf.lead) + " กม." : "ตรงกิโล"}</div>
+    <div class="row" style="gap:8px"><button class="btn" type="submit" style="flex:1">บันทึก</button>${cf.custom ? `<button class="btn ghost" type="button" data-act="fuelReset">คืนค่าแนะนำ</button>` : ""}</div>
+    <div class="tiny mut" style="margin-top:8px">มีผลกับนัดที่กด "⌚ ส่งไปนาฬิกา Garmin" หลังบันทึก · วิ่งอิสระบนนาฬิกาใช้ค่าจากนัดล่าสุดที่ส่งไป</div>
+  </form>`;
+}
 function renderProfile() {
   const p = P(), races = sortedRaces(p), pbs = [...(p.pbs || [])].sort((a, b) => a.km - b.km), fit = fitness(p);
   return `
@@ -4729,6 +4745,7 @@ function renderProfile() {
     <label class="f">เริ่มแผนสัปดาห์ของวันที่<input type="date" name="planStart" value="${esc(p.planStart)}"></label>
     <button class="btn block" type="submit">บันทึกและสร้างตารางใหม่</button>
   </form>
+${fuelCardHtml(p)}
 
   <div class="row" style="margin:22px 0 10px"><h2 style="margin:0">รายการแข่ง</h2><button class="btn ghost sm" data-act="raceForm">＋ เพิ่ม</button></div>
   <div class="card">${races.length ? races.map(r => `<div class="item" data-act="raceForm" data-id="${r.id}">
@@ -4869,16 +4886,28 @@ function watchWorkout(s) {
   if (v.type === "race") {          // วันแข่ง: วิ่งตามระยะแข่ง เพซเป้าจากเวลาเป้าหมาย (±5 วิ)
     const rc = (P().races || []).find(x => x.id === (s.raceId || v.raceId)), km = +(v.km || (rc && rc.km) || 0), tp = rc && rc.target && km ? rc.target / km : 0;
     const st = { k: "run" }; if (km) st.goal = Math.round(km * 1000); if (tp && !(rc && rc.trail)) { st.lo = Math.round(tp - 5); st.hi = Math.round(tp + 5); }
-    return { v: 1, key: s.key, date: s.date, t: `Race ${km ? fmtKm(km) + " km" : ""}`.trim(), sub: st.lo ? `pace ${fmtPace(st.lo)}-${fmtPace(st.hi)}` : "", steps: [st], fuel: watchFuel(v.type) };
+    return { v: 1, key: s.key, date: s.date, t: `Race ${km ? fmtKm(km) + " km" : ""}`.trim(), sub: st.lo ? `pace ${fmtPace(st.lo)}-${fmtPace(st.hi)}` : "", steps: [st], fuel: watchFuel(v.type), fuelDef: watchFuel("long") };
   }
-  return { v: 1, key: s.key, date: s.date, t, sub: sub.trim(), steps, fuel: watchFuel(v.type) };
+  return { v: 1, key: s.key, date: s.date, t, sub: sub.trim(), steps, fuel: watchFuel(v.type), fuelDef: watchFuel("long") };
 }
 // จุดเติมพลังบนนาฬิกา [เมตรที่เตือน, ธง, กม.] ธง 1=เกลือแร่ 2=เจล 4=คาร์บเชิงเดี่ยว (กล้วยหอม) · เตือนก่อนถึงจุด 0.5 กม.
 // ทุกการวิ่ง: เกลือแร่ทุก 4 กม. + เจล กม. 6/12/18/24/30/36/40 · อีซี่รัน/ฟื้นตัว: ใช้คาร์บเชิงเดี่ยว (กล้วย) แทนเจล
+// ค่าแนะนำของแอพ (ใช้เมื่อผู้ใช้ไม่ได้ตั้งเองใน ฉัน → เติมพลังระหว่างวิ่ง)
+const FUEL_DEF = { salt: [4, 8, 12, 16, 20, 24, 28, 32, 36, 40], gel: [6, 12, 18, 24, 30, 36, 40], easy: "carb", lead: 0.5 };
+// "4, 8, 12" → [4,8,12] · ว่าง → null (ใช้ค่าแนะนำ) · "0" หรือ "ปิด" → [] (ไม่เตือน)
+function fuelList(str) {
+  const t = String(str ?? "").trim(); if (!t) return null; if (/^(0|ปิด|-|off)$/i.test(t)) return [];
+  return [...new Set(t.split(/[\s,\/]+/).map(x => +x).filter(x => x > 0 && x <= 100).map(x => Math.round(x * 10) / 10))].sort((a, b) => a - b);
+}
+function fuelCfg(p) {
+  const c = (p || P()).fuelCfg || {};
+  return { salt: fuelList(c.salt) ?? FUEL_DEF.salt, gel: fuelList(c.gel) ?? FUEL_DEF.gel, easy: c.easy || FUEL_DEF.easy, lead: c.lead != null && c.lead !== "" ? +c.lead : FUEL_DEF.lead, custom: !!(c.salt || c.gel || c.easy || (c.lead != null && c.lead !== "")) };
+}
 function watchFuel(type) {
-  const carb = type === "easy" || type === "recovery" ? 4 : 2;          // อีซี่/ฟื้นตัว = คาร์บเชิงเดี่ยว · ที่เหลือทุกแบบ (ลองรัน เทมโป อินเทอร์วัล แข่ง) = เจล
-  const M = {}; for (let k = 4; k <= 40; k += 4) M[k] = 1; [6, 12, 18, 24, 30, 36, 40].forEach(k => M[k] = (M[k] || 0) | carb);
-  return Object.keys(M).map(Number).sort((a, b) => a - b).map(k => [k * 1000 - 500, M[k], k]);
+  const c = fuelCfg(), easyT = type === "easy" || type === "recovery";
+  const e = easyT ? (c.easy === "gel" ? 2 : c.easy === "off" ? 0 : 4) : 2;   // อีซี่/ฟื้นตัว = คาร์บเชิงเดี่ยว (ตั้งได้) · ที่เหลือทุกแบบ = เจล
+  const M = {}; c.salt.forEach(k => M[k] = 1); if (e) c.gel.forEach(k => M[k] = (M[k] || 0) | e);
+  return Object.keys(M).map(Number).sort((a, b) => a - b).map(k => [Math.max(0, Math.round((k - c.lead) * 1000)), M[k], k]);
 }
 function watchSheet(key) {
   const p = P(), wc = p.watch && p.watch.code;
@@ -5719,6 +5748,7 @@ document.addEventListener("click", e => {
     if (all) toast("ครบทุกเซตแล้ว เก่งมาก! 💪 กด “ส่งผลซ้อม” เพื่อบันทึก"); return; }
   if (act === "analysis") showAnalysis(id);
   if (act === "editSession") editSession(el.dataset.key);
+  if (act === "fuelReset") { delete p.fuelCfg; save(); render(); toast("กลับไปใช้ค่าแนะนำแล้ว"); }
   if (act === "addDay") editSession("r-" + el.dataset.date, el.dataset.date);
   if (act === "fitGo") fitGo(el.dataset.key);
   if (act === "watchSend") { closeSheet(); watchSend(el.dataset.key); }
@@ -5761,6 +5791,13 @@ document.addEventListener("submit", e => {
     Object.assign(p, { name: F.name.value.trim(), level: F.level.value, weeklyKm: parseFloat(F.weeklyKm.value) || 0, runDays, longDay,
       gymDays: [...e.target.querySelectorAll("input[name=gymDays]:checked")].map(x => +x.value), gymStyle: F.gymStyle ? F.gymStyle.value : "legs", aeroDays: [...e.target.querySelectorAll("input[name=aeroDays]:checked")].map(x => +x.value), aeroMins: F.aeroMins ? +F.aeroMins.value : 30, aeroLv: F.aeroLv ? +F.aeroLv.value : 2, aeroFrom: TODAY, planStart: mondayOf(TODAY), startedOn: TODAY, onboarded: true });
     save(); render(); raceForm(); return;
+  }
+  if (e.target.id === "fuelForm") {
+    e.preventDefault(); const F = e.target.elements, p = P();
+    for (const k of ["salt", "gel"]) { const v = F[k].value.trim(); if (v && fuelList(v) === null) return toast("ใส่เป็นตัวเลขกิโล คั่นด้วย , นะ"); if (v && fuelList(v).length === 0 && !/^(0|ปิด|-|off)$/i.test(v)) return toast("ใส่เป็นตัวเลขกิโล คั่นด้วย , นะ"); }
+    const n = k => { const L = fuelList(F[k].value); return L === null ? "" : L.length ? L.join(", ") : "0"; };
+    p.fuelCfg = { salt: n("salt"), gel: n("gel"), easy: F.easy.value, lead: F.lead.value };
+    save(); render(); toast("บันทึกจุดเติมพลังแล้ว · กดส่งนัดไปนาฬิกาใหม่เพื่อใช้"); return;
   }
   if (e.target.id !== "meForm") return;
   e.preventDefault(); const F = e.target.elements, p = P(); p._aeroPrev = String(p.aeroDays || []);
