@@ -372,7 +372,10 @@ body.lv-on{overflow:hidden}
 .wx-chips{display:flex;gap:6px;margin:10px 0 8px;flex-wrap:wrap}
 .wx-chip{flex:1;min-width:58px;background:rgba(255,255,255,.75);border-radius:10px;padding:5px 6px;text-align:center;font-weight:700;font-size:14px}
 .wx-chip small{display:block;font-weight:500;font-size:10.5px;color:var(--mut)}
-.wx-chip.y{background:#fff3b0}.wx-chip.o{background:#ffd8b0}.wx-chip.r{background:#ffc2c2;color:#9b1c1c}
+.wx-chip.y{background:#fff3b0}.wx-chip.o{background:#ffd8b0}.wx-chip.r{background:#ffc2c2;color:#9b1c1c}.wx-chip.b{background:#d6f0ff}.wx-chip.g{background:#d9f7d9}
+.wx-chip i{display:block;font-style:normal;font-weight:600;font-size:9.5px;line-height:1.15;margin-top:1px}
+.pm-scale{display:flex;border-radius:8px;overflow:hidden;margin:6px 0 2px;font-size:10px;text-align:center;font-weight:700}.pm-scale span{flex:1;padding:4px 2px;line-height:1.2;opacity:.55}.pm-scale span.on{opacity:1;outline:2.5px solid #111;outline-offset:-2.5px}
+.pm-scale small{display:block;font-weight:500;font-size:9.5px}
 .wx-lv{font-size:13px;font-weight:700}
 .wx-best{font-size:12.5px;margin-top:6px;color:#2b4a35}
 .wx-warn{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -562,7 +565,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v79</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v80</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -3527,6 +3530,19 @@ const WX_API = "https://api.open-meteo.com/v1/forecast", AQ_API = "https://air-q
 let wxBusy = false;
 const wxIcon = (c, h) => { const n = h !== undefined && (h < 6 || h >= 18); return c === 0 ? (n ? "🌙" : "☀️") : c <= 2 ? (n ? "🌙" : "🌤️") : c === 3 ? "☁️" : c <= 48 ? "🌫️" : c <= 57 ? "🌦️" : c <= 67 ? "🌧️" : c <= 77 ? "🌨️" : c <= 82 ? "🌧️" : c <= 86 ? "🌨️" : "⛈️"; };
 const wxDesc = c => c === 0 ? "ฟ้าใส" : c <= 2 ? "มีเมฆบางส่วน" : c === 3 ? "เมฆมาก" : c <= 48 ? "หมอก" : c <= 57 ? "ฝนปรอย" : c <= 67 ? "ฝนตก" : c <= 77 ? "หิมะ" : c <= 82 ? "ฝนซู่" : c <= 86 ? "หิมะ" : "พายุฝนฟ้าคะนอง";
+// PM2.5 เกณฑ์ไทย (ดัชนีคุณภาพอากาศ คพ. 2566 · มาตรฐานเฉลี่ย 24 ชม. ไม่เกิน 37.5 มคก./ลบ.ม.)
+const PM_BANDS = [[15, "ดีมาก", "b", "#3bc3f3"], [25, "ดี", "g", "#7ccf5a"], [37.5, "ปานกลาง", "y", "#ffe14d"], [75, "เริ่มมีผลกระทบ", "o", "#ff9b3d"], [1e9, "มีผลกระทบต่อสุขภาพ", "r", "#f0473e"]];
+const pmBand = v => PM_BANDS.findIndex(b => v <= b[0]);
+const pmLbl = v => PM_BANDS[pmBand(v)][1], pmCls = v => PM_BANDS[pmBand(v)][2];
+const pmChip = c => c.pm == null ? "" : `<span class="wx-chip ${pmCls(c.pm)}"><small>PM2.5${c.pmSt ? " สถานี" : ""}</small>${c.pm}<i>${pmLbl(c.pm)}</i></span>`;
+function pmScaleHtml(c) {
+  if (c.pm == null) return "";
+  const k = pmBand(c.pm), lo = [0, 15.1, 25.1, 37.6, 75.1];
+  return `<div class="flabel">ฝุ่น PM2.5 เทียบมาตรฐาน</div><div class="card" style="padding:10px 12px">
+    <div class="small"><b style="font-size:20px">${c.pm}</b> มคก./ลบ.ม. · <b>${pmLbl(c.pm)}</b> ${c.pm > 37.5 ? `— <b style="color:#c2410c">เกินมาตรฐานไทย ${Math.round(c.pm / 37.5 * 10) / 10} เท่า</b>` : "— ไม่เกินมาตรฐานไทย"}</div>
+    <div class="pm-scale">${PM_BANDS.map((b, i) => `<span class="${i === k ? "on" : ""}" style="background:${b[3]}">${b[1]}<small>${i < 4 ? `${lo[i]}–${b[0]}` : "75.1+"}</small></span>`).join("")}</div>
+    <div class="tiny mut" style="margin-top:6px">มาตรฐานไทย: เฉลี่ย 24 ชม. ไม่เกิน <b>37.5</b> · องค์การอนามัยโลก (WHO) แนะนำไม่เกิน <b>15</b> มคก./ลบ.ม.<br>${c.pmSt ? `📡 วัดจริงจากสถานี ${esc(c.pmSt)}${c.pmKm != null ? ` (ห่าง ~${c.pmKm} กม.)` : ""}${c.pmAt ? ` · ${esc(c.pmAt)} น.` : ""} — กรมควบคุมมลพิษ (Air4Thai)` : "⚠️ ค่าจากแบบจำลองดาวเทียม (ไม่มีสถานีวัดใกล้ ๆ) มักต่ำกว่าค่าจริงในไทย"}</div></div>`;
+}
 // ระดับความเสี่ยง 0 ปลอดภัย · 1 เฝ้าระวัง · 2 ระวังมาก · 3 อันตราย (ดัชนีความร้อนตามกรมอนามัย 27/32/41/54 °C · PM2.5 ตามเกณฑ์ไทย 37.5/75)
 function wxRisk(h) {
   const out = [], add = (lvl, ic, t, d) => out.push({ lvl, ic, t, d });
@@ -3537,9 +3553,9 @@ function wxRisk(h) {
   else if (f >= 27) add(1, "🌡️", `ค่อนข้างร้อน (รู้สึก ${f}°)`, "ดื่มน้ำก่อนวิ่ง 300–500 มล. ถ้าเกิน 60 นาทีพกน้ำ/เกลือแร่ เพซอาจช้าลง 0–10 วิ/กม. เป็นเรื่องปกติ");
   if (h.hum >= 80 && f >= 27) add(1, "💧", `ความชื้นสูง ${h.hum}%`, "เหงื่อระเหยยาก ร่างกายระบายความร้อนได้น้อย — ใส่เสื้อระบายอากาศ อย่าฝืนเพซ");
   if (h.pm != null) {
-    if (h.pm > 75) add(3, "😷", `PM2.5 สูงมาก ${h.pm} มคก./ลบ.ม.`, "งดวิ่งกลางแจ้ง (เกณฑ์ไทย: มีผลต่อสุขภาพ) — วิ่งลู่ในห้องที่มีเครื่องฟอกอากาศแทน");
-    else if (h.pm > 37.5) add(2, "😷", `PM2.5 สูง ${h.pm} มคก./ลบ.ม.`, "ลดเวลา/ความหนักกลางแจ้ง เลี่ยงริมถนนใหญ่ ถ้ามีอาการไอ แน่นหน้าอก แสบตา ให้หยุดทันที");
-    else if (h.pm > 25) add(1, "🌫️", `PM2.5 ปานกลาง ${h.pm}`, "วิ่งได้ ถ้าเป็นภูมิแพ้/หอบหืด ลดความหนักลง");
+    if (h.pm > 75) add(3, "😷", `PM2.5 ${h.pm} — มีผลกระทบต่อสุขภาพ (สีแดง)`, "เกินมาตรฐาน 37.5 มากกว่า 2 เท่า งดวิ่งกลางแจ้ง — วิ่งลู่ในห้องที่มีเครื่องฟอกอากาศแทน");
+    else if (h.pm > 37.5) add(2, "😷", `PM2.5 ${h.pm} — เกินมาตรฐาน (สีส้ม)`, "ลดเวลา/ความหนักกลางแจ้ง เลี่ยงริมถนนใหญ่ ถ้ามีอาการไอ แน่นหน้าอก แสบตา ให้หยุดทันที");
+    else if (h.pm > 25) add(1, "🌫️", `PM2.5 ${h.pm} — ปานกลาง (สีเหลือง)`, "วิ่งได้ ถ้าเป็นภูมิแพ้/หอบหืด ลดความหนักลง");
   }
   if (h.code >= 95) add(3, "⚡", "พายุฝนฟ้าคะนอง", "เสี่ยงฟ้าผ่า: ห้ามวิ่งที่โล่ง สนาม ริมน้ำ หรือใต้ต้นไม้ใหญ่ รอให้ฟ้าเงียบ 30 นาทีก่อนออกไป");
   else if ((h.code >= 61 && h.code <= 67) || (h.code >= 80 && h.code <= 82)) add(1, "🌧️", "ฝนตก", "พื้นลื่น ทางม้าลาย/ฝาท่อลื่นมาก ลดเพซตอนเลี้ยว ใส่เสื้อสีสว่าง รถมองเห็นยาก");
@@ -3559,9 +3575,10 @@ function wxBest(d) {
 }
 async function wxFetch(lat, lon) {
   const q = `latitude=${lat}&longitude=${lon}&timezone=Asia%2FBangkok&forecast_days=2`;
-  const [f, a] = await Promise.all([
+  const [f, a, st] = await Promise.all([
     fetch(`${WX_API}?${q}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,uv_index,precipitation&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,weather_code,uv_index,wind_speed_10m`).then(r => r.json()),
-    fetch(`${AQ_API}?${q}&current=pm2_5&hourly=pm2_5`).then(r => r.json()).catch(() => null)
+    fetch(`${AQ_API}?${q}&current=pm2_5&hourly=pm2_5`).then(r => r.json()).catch(() => null),
+    fetch(`${CH_API}/aq?lat=${lat}&lon=${lon}`).then(r => r.json()).catch(() => null)   // สถานีวัดจริง Air4Thai ใกล้สุด
   ]);
   if (!f || !f.current) throw new Error("โหลดพยากรณ์ไม่ได้");
   const c = f.current, H = f.hourly, aqH = a && a.hourly ? Object.fromEntries(a.hourly.time.map((t, i) => [t, a.hourly.pm2_5[i]])) : {};
@@ -3569,6 +3586,12 @@ async function wxFetch(lat, lon) {
   const hours = H.time.map((t, i) => ({ t, ts: new Date(t + ":00+07:00").getTime(), hr: +t.slice(11, 13), temp: rnd(H.temperature_2m[i]), feels: rnd(H.apparent_temperature[i]), hum: rnd(H.relative_humidity_2m[i]), rain: rnd(H.precipitation_probability[i]) || 0, code: H.weather_code[i], uv: Math.round((H.uv_index[i] || 0) * 10) / 10, wind: rnd(H.wind_speed_10m[i]), pm: pm(aqH[t]) }));
   const nowH = hours.find(h => h.ts > Date.now() - 3600e3) || hours[0];
   const cur = { t: c.time, temp: rnd(c.temperature_2m), feels: rnd(c.apparent_temperature), hum: rnd(c.relative_humidity_2m), code: c.weather_code, wind: rnd(c.wind_speed_10m), uv: Math.round((c.uv_index || 0) * 10) / 10, rain: nowH ? nowH.rain : 0, pm: a && a.current ? pm(a.current.pm2_5) : (nowH ? nowH.pm : null), hr: +String(c.time).slice(11, 13) };
+  // แบบจำลอง Open-Meteo (CAMS ละเอียด ~40 กม.) มักต่ำกว่าค่าจริงในไทยมาก → ใช้ค่าสถานี คพ. ใกล้สุด (≤ 40 กม.) แล้วปรับพยากรณ์รายชั่วโมงตามสัดส่วน
+  if (st && st.ok && st.pm >= 0 && st.km <= 40) {
+    const model = cur.pm, k = model > 1 ? Math.min(4, Math.max(.6, st.pm / model)) : 1;
+    cur.pm = pm(st.pm); cur.pmSt = st.name; cur.pmKm = st.km; cur.pmAt = st.at;
+    if (k !== 1) hours.forEach(h => { if (h.pm != null) h.pm = pm(h.pm * k); });
+  }
   return { at: Date.now(), lat, lon, cur, hours };
 }
 async function wxPlaceName(lat, lon) {
@@ -3601,7 +3624,7 @@ function wxHomeHtml(p) {
   return `<div class="wx-card lv${r.lvl}" data-act="wxOpen">
     <div class="wx-top"><span class="wx-ic">${wxIcon(c.code, c.hr)}</span><div class="wx-t"><b>${c.temp}°</b><span>รู้สึก ${c.feels}°</span></div>
       <div class="wx-pl"><b>📍 ${esc(p.wx.name)}</b><span>${wxDesc(c.code)}${old ? " · ข้อมูลเก่า" : ""}</span></div></div>
-    <div class="wx-chips">${wxChip("ความชื้น", c.hum + "%")}${c.pm != null ? wxChip("PM2.5", c.pm, c.pm > 75 ? "r" : c.pm > 37.5 ? "o" : c.pm > 25 ? "y" : "") : ""}${wxChip("UV", c.uv, c.uv >= 11 ? "r" : c.uv >= 8 ? "o" : "")}${wxChip("ฝน", c.rain + "%", c.code >= 95 ? "r" : c.rain >= 60 ? "y" : "")}</div>
+    <div class="wx-chips">${wxChip("ความชื้น", c.hum + "%")}${pmChip(c)}${wxChip("UV", c.uv, c.uv >= 11 ? "r" : c.uv >= 8 ? "o" : "")}${wxChip("ฝน", c.rain + "%", c.code >= 95 ? "r" : c.rain >= 60 ? "y" : "")}</div>
     <div class="wx-lv">${WX_LV[r.lvl][1]}${r.items[0] ? ` — ${r.items[0].t}` : ""}</div>
     ${b ? `<div class="wx-best">⏰ ช่วงเหมาะวิ่ง: <b>${new Date(b.ts).getDate() !== new Date().getDate() ? "พรุ่งนี้" : "วันนี้"} ${pad(b.hr)}:00</b> · ${b.temp}° รู้สึก ${b.feels}°${b.pm != null ? ` · PM ${b.pm}` : ""}</div>` : ""}
   </div>`;
@@ -3615,13 +3638,14 @@ function wxSheet() {
     const mx = Math.max(...next.map(h => h.feels)), mn = Math.min(...next.map(h => h.feels));
     return `<div class="wx-card lv${r.lvl}" style="cursor:default">
       <div class="wx-top"><span class="wx-ic">${wxIcon(c.code, c.hr)}</span><div class="wx-t"><b>${c.temp}°</b><span>รู้สึก ${c.feels}°</span></div><div class="wx-pl"><b>📍 ${esc(p.wx.name)}</b><span>${wxDesc(c.code)} · อัปเดต ${new Date(d.at).toTimeString().slice(0, 5)} น.</span></div></div>
-      <div class="wx-chips">${wxChip("ความชื้น", c.hum + "%")}${c.pm != null ? wxChip("PM2.5", c.pm, c.pm > 75 ? "r" : c.pm > 37.5 ? "o" : c.pm > 25 ? "y" : "") : ""}${wxChip("UV", c.uv, c.uv >= 11 ? "r" : c.uv >= 8 ? "o" : "")}${wxChip("ฝน", c.rain + "%")}${wxChip("ลม", c.wind + " กม./ชม.")}</div>
+      <div class="wx-chips">${wxChip("ความชื้น", c.hum + "%")}${pmChip(c)}${wxChip("UV", c.uv, c.uv >= 11 ? "r" : c.uv >= 8 ? "o" : "")}${wxChip("ฝน", c.rain + "%")}${wxChip("ลม", c.wind + " กม./ชม.")}</div>
       <div class="wx-lv">${WX_LV[r.lvl][1]}</div></div>
+    ${pmScaleHtml(c)}
     ${r.items.length ? `<div class="flabel">คำเตือนตอนนี้</div><div class="card" style="padding:4px 14px">${r.items.map(x => `<div class="wx-warn l${x.lvl}"><span>${x.ic}</span><div><b>${x.t}</b><div class="small">${x.d}</div></div></div>`).join("")}</div>` : `<div class="note" style="margin:12px 0">อากาศดี ไม่มีคำเตือน — วิ่งตามแผนได้เลย 🏃</div>`}
     ${b ? `<div class="note info" style="margin:10px 0">⏰ <b>ช่วงที่เหมาะสุดใน 36 ชม.:</b> ${new Date(b.ts).getDate() !== new Date().getDate() ? "พรุ่งนี้" : "วันนี้"} ${pad(b.hr)}:00 น. · ${b.temp}° (รู้สึก ${b.feels}°)${b.pm != null ? ` · PM2.5 ${b.pm}` : ""} · ฝน ${b.rain}%</div>` : ""}
     <div class="flabel">24 ชั่วโมงข้างหน้า (รู้สึกเหมือน)</div>
     <div class="wx-hrs">${next.map(h => { const rk = wxRisk(h).lvl; return `<div class="wx-h"><small>${pad(h.hr)}</small><span>${wxIcon(h.code, h.hr)}</span><i class="lv${rk}" style="height:${Math.round(18 + 62 * (h.feels - mn) / Math.max(1, mx - mn))}px"></i><b>${h.feels}°</b>${h.pm != null ? `<em class="${h.pm > 75 ? "r" : h.pm > 37.5 ? "o" : ""}">${Math.round(h.pm)}</em>` : ""}</div>`; }).join("")}</div>
-    <div class="tiny mut" style="margin:4px 0 12px">แท่งสี: เขียว = ปลอดภัย · เหลือง = เฝ้าระวัง · ส้ม = ระวังมาก · แดง = อันตราย · ตัวเลขเล็กล่าง = PM2.5</div>
+    <div class="tiny mut" style="margin:4px 0 12px">แท่งสี: เขียว = ปลอดภัย · เหลือง = เฝ้าระวัง · ส้ม = ระวังมาก · แดง = อันตราย · ตัวเลขเล็กล่าง = PM2.5 (พยากรณ์ ปรับเทียบกับสถานี)</div>
     <button class="btn line block" data-act="tip" data-id="heat" style="margin-bottom:8px">🚨 อาการฮีทสโตรก & วิธีช่วยเหลือ</button>`;
   };
   openSheet("🌤️ อากาศที่จะวิ่ง", `<div id="wxBox">${body()}
@@ -3630,7 +3654,7 @@ function wxSheet() {
     <div class="row" style="gap:8px"><input class="lv-in" data-wx="q" placeholder="ค้นหา เช่น สวนลุมพินี, เขาใหญ่, เชียงใหม่" style="flex:1;width:auto;text-align:left"><button class="btn" data-wx="find" style="padding:8px 14px">ค้นหา</button></div>
     <div id="wxRes"></div>
     ${(p.wxRecent || []).length ? `<div class="tiny mut" style="margin:10px 0 6px">ล่าสุด</div><div class="lv-chips">${p.wxRecent.map((x, i) => `<button class="lv-chip" data-wx="rec" data-i="${i}">${esc(x.name)}</button>`).join("")}</div>` : ""}
-    <div class="tiny mut" style="margin-top:12px">ข้อมูลจาก Open-Meteo (ฟรี) · ส่งแค่พิกัดคร่าว ๆ (~1 กม.) ไปขอพยากรณ์ ไม่ส่งข้อมูลการวิ่ง · เกณฑ์ความร้อนตามกรมอนามัย · PM2.5 ตามเกณฑ์ไทย</div></div>`, root => {
+    <div class="tiny mut" style="margin-top:12px">ข้อมูลอากาศจาก Open-Meteo · PM2.5 จากสถานีกรมควบคุมมลพิษ (Air4Thai) ใกล้สุด · ส่งแค่พิกัดคร่าว ๆ (~1 กม.) ไปขอข้อมูล ไม่ส่งข้อมูลการวิ่ง · เกณฑ์ความร้อนตามกรมอนามัย · PM2.5 ตามเกณฑ์ไทย</div></div>`, root => {
     const set = async (pl) => { p.wx = { lat: pl.lat, lon: pl.lon, name: pl.name }; p.wxRecent = [pl, ...(p.wxRecent || []).filter(x => x.name !== pl.name)].slice(0, 5); save(); await wxLoad(p, { force: true, loud: true, quiet: true }); render(); wxSheet(); };
     root.querySelector("#wxBox").addEventListener("click", async e => {
       const b = e.target.closest("[data-wx]"); if (!b) return; const a = b.dataset.wx;
@@ -3660,7 +3684,7 @@ async function wxForLive() {
   } catch (e) {}
   if (!d) { el.innerHTML = ""; return; }
   LV.wxNow = d.cur; const r = wxRisk(d.cur), c = d.cur;
-  el.innerHTML = LV.wxHtml = `<div class="wx-live lv${r.lvl}"><b>${wxIcon(c.code, c.hr)} ${c.temp}° · รู้สึก ${c.feels}° · ชื้น ${c.hum}%${c.pm != null ? ` · PM2.5 ${c.pm}` : ""}</b>
+  el.innerHTML = LV.wxHtml = `<div class="wx-live lv${r.lvl}"><b>${wxIcon(c.code, c.hr)} ${c.temp}° · รู้สึก ${c.feels}° · ชื้น ${c.hum}%${c.pm != null ? ` · PM2.5 ${c.pm} ${pmLbl(c.pm)}` : ""}</b>
     <div>${WX_LV[r.lvl][1]}</div>${r.items.slice(0, 3).map(x => `<div class="small">${x.ic} <b>${x.t}</b> — ${x.d}</div>`).join("")}</div>`;
 }
 
