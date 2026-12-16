@@ -566,7 +566,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v82</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v83</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -4914,12 +4914,13 @@ function rpFit(segs, T, skip = 0) {          // เลื่อนเพซท�
   const d = len ? (T - rpTotal(segs)) / len : 0;
   return segs.map((s, i) => ({ to: s.to, pace: Math.round((i >= skip ? s.pace + d : s.pace) * 10) / 10 }));
 }
-function rpPreset(r, kind) {
-  const km = r.km, tp = r.target / km, ends = rpChunks(km);
+function rpPreset(r, kind, T) {
+  T = T || r.target;
+  const km = r.km, tp = T / km, ends = rpChunks(km);
   let f = 0;
   const segs = ends.map((to, i) => { const mid = (f + to) / 2; f = to;
     return { to, pace: kind === "neg" ? tp * (mid < km / 2 ? 1.015 : 0.985) : kind === "slow" && i === 0 ? tp + 10 : kind === "fade" ? tp * (mid < km / 2 ? 0.99 : 1.01) : tp }; });
-  return rpFit(segs, r.target, kind === "slow" ? 1 : 0);
+  return rpFit(segs, T, kind === "slow" ? 1 : 0);
 }
 function rpClean(r, pl) {                     // จัดเรียง ตัดช่วงเพี้ยน ช่วงสุดท้ายจบที่ระยะแข่ง
   if (!r || !Array.isArray(pl)) return null;
@@ -4934,6 +4935,7 @@ function racePlanSheet(id) {
   const p = P(), r = (p.races || []).find(x => x.id === id); if (!r) return;
   if (isTrail(r)) return toast("แผนเพซรายกิโลใช้กับสนามถนน (เทรลเพซขึ้นกับเนิน)");
   let segs = racePlanOf(r) || rpPreset(r, "even");
+  const pr = (() => { try { return predictRace(p, r); } catch (e) { return null; } })(), potT = pr && pr.day ? Math.round(pr.day / 5) * 5 : 0;
   const rowsHtml = () => { let f = 0; return segs.map((s, i) => { const from = f; f = s.to; const last = i === segs.length - 1;
     return `<div class="rp-row" data-i="${i}"><span class="rp-k">กม. ${kmTxt(from)} →</span>
       <input data-f="to" inputmode="decimal" value="${kmTxt(s.to)}" ${last ? "readonly" : ""} aria-label="ถึงกิโล">
@@ -4944,6 +4946,8 @@ function racePlanSheet(id) {
     <div class="tiny mut" style="margin:4px 0 10px">ตั้งได้ว่าแต่ละช่วงกิโลจะวิ่งเพซเท่าไร แล้วกด ⌚ ส่งไปนาฬิกา ในนัดวันแข่ง — นาฬิกาจะบอกเพซเป้าทีละช่วง สั่นเตือนเมื่อเร็ว/ช้าเกิน และสั่นตอนเปลี่ยนช่วง</div>
     <div class="flabel">เริ่มจากแบบสำเร็จรูป</div>
     <div class="lv-chips" style="margin-bottom:10px"><button type="button" class="lv-chip" data-rp="even">⚖️ เท่ากันทุกช่วง</button><button type="button" class="lv-chip" data-rp="neg">🚀 ครึ่งหลังเร็วกว่า</button><button type="button" class="lv-chip" data-rp="slow">🐢 ช่วงแรกช้า 10 วิ</button><button type="button" class="lv-chip" data-rp="fade">🔋 ครึ่งแรกเร็ว</button></div>
+    <button type="button" class="btn ghost block" data-rp="pot" style="margin:-2px 0 6px;text-align:left">💪 ให้แอพทำแผนตามศักยภาพการซ้อมของฉัน${potT ? ` — คาดจบ <b>${fmtTime(potT)}</b>` : ""}</button>
+    <div class="tiny mut rp-pot" style="margin:0 0 10px">${potT ? `คาดจากผลซ้อม/VO2max/PB และระยะ Long Run + ระยะต่อสัปดาห์ (ถ้าซ้อมตามแผนถึงวันแข่ง) ช่วงที่น่าจะทำได้ ${fmtTime(Math.round(pr.lo / 30) * 30)}–${fmtTime(Math.round(pr.hi / 30) * 30)} · แผนจะออกตัวช้ากว่านิดหน่อยเพื่อเก็บแรงไว้ช่วงท้าย` : "ยังคาดศักยภาพไม่ได้ — ส่งผลซ้อม (เทมโป้/อินเทอร์วัล/แข่ง) ใส่ PB หรือ VO2max จาก Garmin ในแท็บ ฉัน ก่อน"}</div>
     <div class="rp-row rp-h tiny mut"><span>ช่วง</span><span>ถึง กม.</span><span>เพซ /กม.</span><span>เวลาช่วง · สะสม</span><span></span></div>
     <div id="rpRows">${rowsHtml()}</div>
     <div class="row" style="gap:8px;margin:8px 0"><button type="button" class="btn ghost sm" data-rp="add">＋ แบ่งช่วงเพิ่ม</button><button type="button" class="btn ghost sm" data-rp="fit">🎯 ปรับให้ตรงเวลาเป้า</button></div>
@@ -4958,7 +4962,7 @@ function racePlanSheet(id) {
         el.classList.toggle("bad", !ok); if (!ok) { bad = true; el.querySelector(".rp-t").textContent = "ตรวจค่า"; f = s.to > f ? s.to : f; return; }
         const t = (s.to - f) * s.pace; acc += t; f = s.to; el.querySelector(".rp-t").textContent = `${fmtTime(t)} · ${fmtTime(acc)}`; });
       const dt = Math.round(acc - r.target), el = box.querySelector(".rp-sum");
-      el.innerHTML = bad ? "⚠️ มีช่วงที่ค่าไม่ถูก (กิโลต้องเรียงจากน้อยไปมาก เพซเช่น 5:20)" : `⏱️ เวลาจบตามแผน <b>${fmtTime(acc)}</b> · เฉลี่ย ${fmtPace(acc / r.km)}/กม. · ${Math.abs(dt) < 5 ? "✅ ตรงเป้า" : dt > 0 ? `ช้ากว่าเป้า ${fmtTime(dt)}` : `เร็วกว่าเป้า ${fmtTime(-dt)}`}`;
+      el.innerHTML = bad ? "⚠️ มีช่วงที่ค่าไม่ถูก (กิโลต้องเรียงจากน้อยไปมาก เพซเช่น 5:20)" : `⏱️ เวลาจบตามแผน <b>${fmtTime(acc)}</b> · เฉลี่ย ${fmtPace(acc / r.km)}/กม. · ${Math.abs(dt) < 5 ? "✅ ตรงเป้า" : dt > 0 ? `ช้ากว่าเป้า ${fmtTime(dt)}` : `เร็วกว่าเป้า ${fmtTime(-dt)}`}${potT ? `<br><span class="tiny">💪 ศักยภาพคาดวันแข่ง ${fmtTime(potT)} — ${acc < potT * 0.985 ? "⚠️ แผนนี้เร็วกว่าศักยภาพ เสี่ยงหมดแรงช่วงท้าย" : acc > potT * 1.03 ? "แผนนี้สบาย ๆ ยังมีแรงเหลือ" : "แผนนี้เหมาะกับศักยภาพ 👍"}</span>` : ""}`;
       return bad ? null : cur;
     };
     const redraw = () => { rows.innerHTML = rowsHtml(); sum(); };
@@ -4967,6 +4971,7 @@ function racePlanSheet(id) {
     box.addEventListener("click", e => {
       const b = e.target.closest("[data-rp]"); if (!b) return; const a = b.dataset.rp, cur = sum();
       if (["even", "neg", "slow", "fade"].includes(a)) { segs = rpPreset(r, a); return redraw(); }
+      if (a === "pot") { if (!potT) return toast("ยังไม่มีข้อมูลซ้อมพอให้คาดศักยภาพ"); segs = rpPreset(r, "slow", potT); return redraw(); }
       if (!cur && a !== "del" && a !== "clear") return toast("แก้ช่องที่ขึ้น “ตรวจค่า” ก่อน");
       if (cur) segs = cur;
       if (a === "del") { segs = read(); segs.splice(+b.dataset.i, 1); if (segs.length) segs[segs.length - 1].to = r.km; return redraw(); }
