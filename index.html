@@ -566,7 +566,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v81</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v82</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -4987,7 +4987,7 @@ function watchWorkout(s) {
     const rc = (P().races || []).find(x => x.id === (s.raceId || v.raceId)), km = +(v.km || (rc && rc.km) || 0), tp = rc && rc.target && km ? rc.target / km : 0;
     const pl = racePlanOf(rc);
     if (pl) {                       // มีแผนเพซรายช่วง → แต่ละช่วงเป็น 1 สเต็ปบนนาฬิกา (เพซเป้า ±5 วิ)
-      let f = 0; const steps = pl.map((x, i) => { const o = { k: "work", dist: Math.round((x.to - f) * 1000), lo: Math.round(x.pace - 5), hi: Math.round(x.pace + 5), rep: i + 1, of: pl.length, n: `KM ${kmTxt(f)}-${kmTxt(x.to)}` }; f = x.to; return o; });
+      let f = 0; const steps = pl.map((x, i) => { const o = { k: "work", dist: Math.round((x.to - f) * 1000), lo: Math.round(x.pace - 5), hi: Math.round(x.pace + 5), rep: i + 1, of: pl.length, n: `KM ${+f.toFixed(1)}-${+x.to.toFixed(1)}` }; f = x.to; return o; });
       steps.push({ k: "over" });
       return { v: 1, key: s.key, date: s.date, t: `Race ${fmtKm(km)} km`, sub: `pace plan ${pl.length} parts · ${fmtTime(rpTotal(pl))}`, steps, fuel: watchFuel(v.type), fuelDef: watchFuel("long") };
     }
