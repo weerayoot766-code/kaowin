@@ -150,6 +150,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .btn.sm{padding:7px 12px;font-size:13.5px;border-radius:10px}
 .btn.block{width:100%}
 .btns{display:grid;gap:10px;margin-top:6px}
+.rp-row{display:grid;grid-template-columns:62px 62px 70px 1fr 26px;gap:6px;align-items:center;margin:5px 0}.rp-row input{width:100%;padding:7px 6px;border:1.5px solid var(--line,#dfe6e1);border-radius:9px;font:inherit;font-weight:700;text-align:center;background:#fff}.rp-row input[readonly]{background:#f1f4f2;color:var(--mut)}.rp-row.bad input{border-color:#e24b4b}.rp-k{font-size:12.5px;font-weight:700}.rp-x{border:0;background:#f3e1e1;color:#a33;border-radius:8px;height:28px;font-size:17px;cursor:pointer}.rp-h{margin:0 0 2px}
 .fab{border-radius:999px;padding:13px 18px;box-shadow:0 8px 20px rgba(42,114,67,.28)}
 /* tabs */
 .tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -565,7 +566,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v80</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v81</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -4891,6 +4892,7 @@ function openSession(key) {
     ${logs.length ? `<div class="flabel">ผลที่ส่งแล้ว</div><div class="card" style="padding:4px 14px">${logs.map(l => `<div class="item" data-act="analysis" data-id="${l.id}"><div class="grow small">${l.type === "fit" ? `💃 ${esc(l.time)} · ${(l.fit && l.fit.kcal) || 0} kcal` : `${fmtKm(+l.km)} กม. ${esc(l.time)}`} · RPE ${l.rpe}</div><span class="linkbtn">ดูวิเคราะห์ ›</span></div>`).join("")}</div>` : ""}
     <div class="btns">
       ${s.date === TODAY && RUN_TYPES.includes(v.type) && v.type !== "race" ? `<button class="btn" style="background:#14231a;color:#d9f99d" data-act="live" data-key="${s.key}">▶ วิ่งสดตามนัดนี้</button>` : ""}
+      ${(() => { const rc = v.type === "race" && (P().races || []).find(x => x.id === (s.raceId || v.raceId)); return rc && !isTrail(rc) ? `<button class="btn ghost" data-act="racePlan" data-id="${rc.id}">🎯 แผนเพซวันแข่ง${racePlanOf(rc) ? ` (ตั้งไว้ ${racePlanOf(rc).length} ช่วง)` : " — ตั้งเพซรายกิโล"}</button>` : ""; })()}
       ${RUN_TYPES.includes(v.type) && s.date >= TODAY ? `<button class="btn line" data-act="watchSend" data-key="${s.key}">⌚ ส่งไปนาฬิกา Garmin</button>` : ""}
       ${s.type === "fit" && FIT_CAT[s.cat] ? `<button class="btn" style="background:linear-gradient(135deg,#ff6b8b,#ff9a5a);color:#fff" data-act="fitGo" data-key="${s.key}">▶ เริ่มเลย (ทำตามท่า)</button>` : ""}
       ${s.type !== "rest" && s.type !== "fit" ? `<button class="btn" data-act="openLog" data-key="${s.key}">ส่งผลซ้อม</button>` : ""}
@@ -4902,6 +4904,80 @@ function openSession(key) {
 
 /* ---------- นาฬิกา Garmin (แอพ KAOWIN บน Connect IQ) ---------- */
 // ผูกด้วยรหัส 6 หลักที่นาฬิกาแสดง → ส่งโปรแกรมไปนาฬิกา → นาฬิกาส่งผลกลับ แอพนำเข้าเอง
+// ---------- แผนเพซวันแข่ง: แบ่งช่วงกิโล ตั้งเพซแต่ละช่วงเอง → ส่งขึ้นนาฬิกาเป็นตัวคุมเพซ ----------
+// r.plan = [{ to: กม.ที่จบช่วง, pace: วินาที/กม. }, ...] ช่วงสุดท้ายจบที่ระยะแข่งเสมอ
+const kmTxt = k => String(Math.round(k * 1000) / 1000);
+function rpChunks(km) { const st = km <= 5.5 ? 1 : km <= 12 ? 2 : 5, out = []; for (let k = st; k < km - 0.6; k += st) out.push(k); out.push(km); return out; }
+function rpTotal(segs) { let t = 0, f = 0; segs.forEach(s => { t += (s.to - f) * s.pace; f = s.to; }); return t; }
+function rpFit(segs, T, skip = 0) {          // เลื่อนเพซทุกช่วง (ยกเว้น skip ช่วงแรก) เท่า ๆ กันให้เวลารวม = เวลาเป้า
+  let len = 0, f = 0; segs.forEach((s, i) => { if (i >= skip) len += s.to - f; f = s.to; });
+  const d = len ? (T - rpTotal(segs)) / len : 0;
+  return segs.map((s, i) => ({ to: s.to, pace: Math.round((i >= skip ? s.pace + d : s.pace) * 10) / 10 }));
+}
+function rpPreset(r, kind) {
+  const km = r.km, tp = r.target / km, ends = rpChunks(km);
+  let f = 0;
+  const segs = ends.map((to, i) => { const mid = (f + to) / 2; f = to;
+    return { to, pace: kind === "neg" ? tp * (mid < km / 2 ? 1.015 : 0.985) : kind === "slow" && i === 0 ? tp + 10 : kind === "fade" ? tp * (mid < km / 2 ? 0.99 : 1.01) : tp }; });
+  return rpFit(segs, r.target, kind === "slow" ? 1 : 0);
+}
+function rpClean(r, pl) {                     // จัดเรียง ตัดช่วงเพี้ยน ช่วงสุดท้ายจบที่ระยะแข่ง
+  if (!r || !Array.isArray(pl)) return null;
+  const s = pl.filter(x => x && x.to > 0 && x.pace >= 150 && x.pace <= 1200).map(x => ({ to: Math.min(+x.to, r.km), pace: Math.round(+x.pace * 10) / 10 })).sort((a, b) => a.to - b.to)
+    .filter((x, i, a) => i === 0 || x.to - a[i - 1].to >= 0.1);
+  if (!s.length) return null;
+  s[s.length - 1].to = r.km;
+  return s.filter((x, i) => i === s.length - 1 || x.to < r.km - 0.05);
+}
+const racePlanOf = r => r && !isTrail(r) && r.km ? rpClean(r, r.plan) : null;
+function racePlanSheet(id) {
+  const p = P(), r = (p.races || []).find(x => x.id === id); if (!r) return;
+  if (isTrail(r)) return toast("แผนเพซรายกิโลใช้กับสนามถนน (เทรลเพซขึ้นกับเนิน)");
+  let segs = racePlanOf(r) || rpPreset(r, "even");
+  const rowsHtml = () => { let f = 0; return segs.map((s, i) => { const from = f; f = s.to; const last = i === segs.length - 1;
+    return `<div class="rp-row" data-i="${i}"><span class="rp-k">กม. ${kmTxt(from)} →</span>
+      <input data-f="to" inputmode="decimal" value="${kmTxt(s.to)}" ${last ? "readonly" : ""} aria-label="ถึงกิโล">
+      <input data-f="pace" inputmode="numeric" value="${fmtPace(s.pace)}" data-s="${fmtPace(s.pace)}" data-v="${s.pace}" aria-label="เพซ">
+      <span class="rp-t tiny mut"></span>${segs.length > 1 ? `<button type="button" class="rp-x" data-rp="del" data-i="${i}" aria-label="ลบช่วง">×</button>` : `<span></span>`}</div>`; }).join(""); };
+  openSheet("🎯 แผนเพซวันแข่ง", `<div id="rpBox">
+    <div class="small" style="margin-top:0"><b>${esc(r.name || raceShort(r))}</b> · ${kmTxt(r.km)} กม. · เป้า <b>${fmtTime(r.target)}</b> (เฉลี่ย ${fmtPace(r.target / r.km)}/กม.)</div>
+    <div class="tiny mut" style="margin:4px 0 10px">ตั้งได้ว่าแต่ละช่วงกิโลจะวิ่งเพซเท่าไร แล้วกด ⌚ ส่งไปนาฬิกา ในนัดวันแข่ง — นาฬิกาจะบอกเพซเป้าทีละช่วง สั่นเตือนเมื่อเร็ว/ช้าเกิน และสั่นตอนเปลี่ยนช่วง</div>
+    <div class="flabel">เริ่มจากแบบสำเร็จรูป</div>
+    <div class="lv-chips" style="margin-bottom:10px"><button type="button" class="lv-chip" data-rp="even">⚖️ เท่ากันทุกช่วง</button><button type="button" class="lv-chip" data-rp="neg">🚀 ครึ่งหลังเร็วกว่า</button><button type="button" class="lv-chip" data-rp="slow">🐢 ช่วงแรกช้า 10 วิ</button><button type="button" class="lv-chip" data-rp="fade">🔋 ครึ่งแรกเร็ว</button></div>
+    <div class="rp-row rp-h tiny mut"><span>ช่วง</span><span>ถึง กม.</span><span>เพซ /กม.</span><span>เวลาช่วง · สะสม</span><span></span></div>
+    <div id="rpRows">${rowsHtml()}</div>
+    <div class="row" style="gap:8px;margin:8px 0"><button type="button" class="btn ghost sm" data-rp="add">＋ แบ่งช่วงเพิ่ม</button><button type="button" class="btn ghost sm" data-rp="fit">🎯 ปรับให้ตรงเวลาเป้า</button></div>
+    <div class="note info rp-sum" style="margin:8px 0 12px"></div>
+    <div class="btns"><button type="button" class="btn" data-rp="save">บันทึกแผนเพซ</button>${r.plan ? `<button type="button" class="btn line" data-rp="clear">ลบแผน (กลับไปใช้เพซเดียวทั้งสนาม)</button>` : ""}</div>
+    <div class="tiny mut" style="margin-top:10px">💡 GPS นาฬิกามักวัดได้ยาวกว่าป้ายกิโลจริงเล็กน้อย (~0.5–1%) ช่วงจะเปลี่ยนก่อนถึงป้ายนิดหน่อยเป็นเรื่องปกติ · เพซบนนาฬิกาเผื่อ ±5 วิ</div></div>`, body => {
+    const box = body.querySelector("#rpBox"), rows = box.querySelector("#rpRows");
+    const read = () => { const out = []; rows.querySelectorAll(".rp-row").forEach(el => { const to = parseFloat(String(el.querySelector('[data-f="to"]').value).replace(",", ".")), pi = el.querySelector('[data-f="pace"]'), pc = pi.value === pi.dataset.s ? +pi.dataset.v : parsePace(pi.value); out.push({ to, pace: pc }); }); return out; };
+    const sum = () => {
+      const cur = read(); let f = 0, acc = 0, bad = false;
+      rows.querySelectorAll(".rp-row").forEach((el, i) => { const s = cur[i], ok = s.to > f && s.to <= r.km && s.pace >= 150 && s.pace <= 1200;
+        el.classList.toggle("bad", !ok); if (!ok) { bad = true; el.querySelector(".rp-t").textContent = "ตรวจค่า"; f = s.to > f ? s.to : f; return; }
+        const t = (s.to - f) * s.pace; acc += t; f = s.to; el.querySelector(".rp-t").textContent = `${fmtTime(t)} · ${fmtTime(acc)}`; });
+      const dt = Math.round(acc - r.target), el = box.querySelector(".rp-sum");
+      el.innerHTML = bad ? "⚠️ มีช่วงที่ค่าไม่ถูก (กิโลต้องเรียงจากน้อยไปมาก เพซเช่น 5:20)" : `⏱️ เวลาจบตามแผน <b>${fmtTime(acc)}</b> · เฉลี่ย ${fmtPace(acc / r.km)}/กม. · ${Math.abs(dt) < 5 ? "✅ ตรงเป้า" : dt > 0 ? `ช้ากว่าเป้า ${fmtTime(dt)}` : `เร็วกว่าเป้า ${fmtTime(-dt)}`}`;
+      return bad ? null : cur;
+    };
+    const redraw = () => { rows.innerHTML = rowsHtml(); sum(); };
+    rows.addEventListener("input", sum);
+    rows.addEventListener("change", () => { const c = sum(); if (c) segs = c; });
+    box.addEventListener("click", e => {
+      const b = e.target.closest("[data-rp]"); if (!b) return; const a = b.dataset.rp, cur = sum();
+      if (["even", "neg", "slow", "fade"].includes(a)) { segs = rpPreset(r, a); return redraw(); }
+      if (!cur && a !== "del" && a !== "clear") return toast("แก้ช่องที่ขึ้น “ตรวจค่า” ก่อน");
+      if (cur) segs = cur;
+      if (a === "del") { segs = read(); segs.splice(+b.dataset.i, 1); if (segs.length) segs[segs.length - 1].to = r.km; return redraw(); }
+      if (a === "add") { const L = segs[segs.length - 1], from = segs.length > 1 ? segs[segs.length - 2].to : 0; if (L.to - from < 0.4) return toast("ช่วงสุดท้ายสั้นเกินจะแบ่ง"); segs.splice(segs.length - 1, 0, { to: Math.round((from + L.to) / 2 * 10) / 10, pace: L.pace }); return redraw(); }
+      if (a === "fit") { segs = rpFit(segs, r.target); return redraw(); }
+      if (a === "save") { r.plan = rpClean(r, segs); save(); closeSheet(); render(); toast("บันทึกแผนเพซแล้ว — ส่งขึ้นนาฬิกาได้ในนัดวันแข่ง ⌚"); }
+      if (a === "clear") { delete r.plan; save(); closeSheet(); render(); toast("ลบแผนเพซแล้ว"); }
+    });
+    sum();
+  });
+}
 function watchWorkout(s) {
   const c = lvDefaults(s), steps = lvSteps(c).map(x => { const o = { k: x.k }; ["dur", "dist", "goal", "lo", "hi", "rep", "of"].forEach(f => { if (x[f]) o[f] = Math.round(x[f]); }); if (x.mode) o.mode = x.mode; return o; });
   const v = view(s), pr = c.lo && c.hi ? ` @ ${fmtPace(c.lo)}-${fmtPace(c.hi)}` : "";
@@ -4909,6 +4985,12 @@ function watchWorkout(s) {
   const sub = (c.type === "interval" || c.type === "tempo") ? `WU ${Math.round(c.wu / 60)}' ${c.type === "interval" && c.restSec ? "rest " + (c.restSec >= 60 ? +(c.restSec / 60).toFixed(1) + "'" : c.restSec + "s") + " " : ""}CD ${Math.round(c.cd / 60)}'${pr}` : pr.replace(" @ ", "pace ");
   if (v.type === "race") {          // วันแข่ง: วิ่งตามระยะแข่ง เพซเป้าจากเวลาเป้าหมาย (±5 วิ)
     const rc = (P().races || []).find(x => x.id === (s.raceId || v.raceId)), km = +(v.km || (rc && rc.km) || 0), tp = rc && rc.target && km ? rc.target / km : 0;
+    const pl = racePlanOf(rc);
+    if (pl) {                       // มีแผนเพซรายช่วง → แต่ละช่วงเป็น 1 สเต็ปบนนาฬิกา (เพซเป้า ±5 วิ)
+      let f = 0; const steps = pl.map((x, i) => { const o = { k: "work", dist: Math.round((x.to - f) * 1000), lo: Math.round(x.pace - 5), hi: Math.round(x.pace + 5), rep: i + 1, of: pl.length, n: `KM ${kmTxt(f)}-${kmTxt(x.to)}` }; f = x.to; return o; });
+      steps.push({ k: "over" });
+      return { v: 1, key: s.key, date: s.date, t: `Race ${fmtKm(km)} km`, sub: `pace plan ${pl.length} parts · ${fmtTime(rpTotal(pl))}`, steps, fuel: watchFuel(v.type), fuelDef: watchFuel("long") };
+    }
     const st = { k: "run" }; if (km) st.goal = Math.round(km * 1000); if (tp && !(rc && rc.trail)) { st.lo = Math.round(tp - 5); st.hi = Math.round(tp + 5); }
     return { v: 1, key: s.key, date: s.date, t: `Race ${km ? fmtKm(km) + " km" : ""}`.trim(), sub: st.lo ? `pace ${fmtPace(st.lo)}-${fmtPace(st.hi)}` : "", steps: [st], fuel: watchFuel(v.type), fuelDef: watchFuel("long") };
   }
@@ -5627,7 +5709,7 @@ function raceForm(id) {
     <label class="f"><span class="tlabel">เพซเป้าหมาย</span><input name="target" inputmode="decimal" autocomplete="off" value="${r ? (r.mode === "time" ? fmtTime(r.target) : fmtPace(r.target / r.km)) : ""}" placeholder="5:00" required></label>
     <div class="hint"></div>
     <div class="checks" style="margin:-4px 0 14px"></div>
-    <div class="btns"><button class="btn" type="submit">บันทึกและสร้างตาราง</button>${r ? `<button class="btn danger" type="button" data-act="delRace" data-id="${r.id}">ลบรายการนี้</button>` : ""}</div></form>`, body => {
+    <div class="btns"><button class="btn" type="submit">บันทึกและสร้างตาราง</button>${r && !isTrail(r) ? `<button class="btn ghost" type="button" data-act="racePlan" data-id="${r.id}">🎯 แผนเพซวันแข่ง${racePlanOf(r) ? ` (ตั้งไว้ ${racePlanOf(r).length} ช่วง)` : ""}</button>` : ""}${r ? `<button class="btn danger" type="button" data-act="delRace" data-id="${r.id}">ลบรายการนี้</button>` : ""}</div></form>`, body => {
     const form = body.querySelector("#rcForm"), F = form.elements;
     const trailOn = () => F.terrain.value === "trail";
     const km = () => trailOn() ? parseFloat(String(F.tkm.value).replace(",", ".")) || 0 : F.dist.value === "other" ? parseFloat(F.km.value) || 0 : +F.dist.value;
@@ -5782,6 +5864,7 @@ document.addEventListener("click", e => {
   if (act === "meTab") { meTab = el.dataset.v; render(); }
   if (act === "shoeForm") shoeForm(id);
   if (act === "raceForm") raceForm(id);
+  if (act === "racePlan") racePlanSheet(id);
   if (act === "pbForm") pbForm(id);
   if (act === "chForm") chForm(id);
   if (act === "chDetail") chDetail(id);
