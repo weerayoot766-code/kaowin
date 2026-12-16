@@ -566,7 +566,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v84</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v85</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -4906,7 +4906,7 @@ function openSession(key) {
 // ผูกด้วยรหัส 6 หลักที่นาฬิกาแสดง → ส่งโปรแกรมไปนาฬิกา → นาฬิกาส่งผลกลับ แอพนำเข้าเอง
 // ---------- แผนเพซวันแข่ง: แบ่งช่วงกิโล ตั้งเพซแต่ละช่วงเอง → ส่งขึ้นนาฬิกาเป็นตัวคุมเพซ ----------
 // r.plan = [{ to: กม.ที่จบช่วง, pace: วินาที/กม. }, ...] ช่วงสุดท้ายจบที่ระยะแข่งเสมอ
-const kmTxt = k => String(Math.round(k * 1000) / 1000);
+const kmTxt = k => Math.abs(k - 21.0975) < 0.001 ? "21.1" : String(Math.round(k * 1000) / 1000);   // ฮาล์ฟแสดง 21.1 (ระยะจริงที่ใช้คำนวณยังเป็น 21.0975)
 function rpChunks(km) { const st = km <= 5.5 ? 1 : km <= 12 ? 2 : 5, out = []; for (let k = st; k < km - 0.6; k += st) out.push(k); out.push(km); return out; }
 function rpTotal(segs) { let t = 0, f = 0; segs.forEach(s => { t += (s.to - f) * s.pace; f = s.to; }); return t; }
 function rpFit(segs, T, skip = 0) {          // เลื่อนเพซทุกช่วง (ยกเว้น skip ช่วงแรก) เท่า ๆ กันให้เวลารวม = เวลาเป้า
@@ -4971,10 +4971,10 @@ function racePlanSheet(id) {
     <div class="btns"><button type="button" class="btn" data-rp="save">บันทึกแผนเพซ</button>${r.plan ? `<button type="button" class="btn line" data-rp="clear">ลบแผน (กลับไปใช้เพซเดียวทั้งสนาม)</button>` : ""}</div>
     <div class="tiny mut" style="margin-top:10px">💡 GPS นาฬิกามักวัดได้ยาวกว่าป้ายกิโลจริงเล็กน้อย (~0.5–1%) ช่วงจะเปลี่ยนก่อนถึงป้ายนิดหน่อยเป็นเรื่องปกติ · เพซบนนาฬิกาเผื่อ ±5 วิ</div></div>`, body => {
     const box = body.querySelector("#rpBox"), rows = box.querySelector("#rpRows");
-    const read = () => { const out = []; rows.querySelectorAll(".rp-row").forEach(el => { const to = parseFloat(String(el.querySelector('[data-f="to"]').value).replace(",", ".")), pi = el.querySelector('[data-f="pace"]'), pc = pi.value === pi.dataset.s ? +pi.dataset.v : parsePace(pi.value); out.push({ to, pace: pc }); }); return out; };
+    const read = () => { const out = [], all = rows.querySelectorAll(".rp-row"); all.forEach((el, i) => { const to = i === all.length - 1 ? r.km : parseFloat(String(el.querySelector('[data-f="to"]').value).replace(",", ".")), pi = el.querySelector('[data-f="pace"]'), pc = pi.value === pi.dataset.s ? +pi.dataset.v : parsePace(pi.value); out.push({ to, pace: pc }); }); return out; };
     const sum = () => {
       const cur = read(); let f = 0, acc = 0, bad = false;
-      rows.querySelectorAll(".rp-row").forEach((el, i) => { const s = cur[i], ok = s.to > f && s.to <= r.km && s.pace >= 150 && s.pace <= 1200;
+      rows.querySelectorAll(".rp-row").forEach((el, i) => { const s = cur[i], ok = s.to > f && s.to <= r.km + 0.001 && s.pace >= 150 && s.pace <= 1200;
         el.classList.toggle("bad", !ok); if (!ok) { bad = true; el.querySelector(".rp-t").textContent = "ตรวจค่า"; f = s.to > f ? s.to : f; return; }
         const t = (s.to - f) * s.pace; acc += t; f = s.to; el.querySelector(".rp-t").textContent = `${fmtTime(t)} · ${fmtTime(acc)}`; });
       const dt = Math.round(acc - r.target), el = box.querySelector(".rp-sum");
