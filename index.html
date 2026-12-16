@@ -566,7 +566,7 @@ input.ocr-filled{border-color:#7cc590!important;background:#eaf8ee!important}
   <span class="line-id">LINE ID: Prungyapharmacy</span>
   <a class="fb-btn" href="https://www.facebook.com/share/1S356MmqYP/" target="_blank" rel="noopener"><i aria-hidden="true">f</i>ติดตามเพจ Kaowin-ก้าววิน</a>
   <span class="fb-sub">ข่าวฟีเจอร์ใหม่ · ชาเลนจ์ · ทิปวิ่ง</span>
-  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v83</span></span>
+  <b>© 2026 ก้าววิน · Every Step Wins.</b><span>ปรุงยาเภสัช สงวนลิขสิทธิ์ · <span id="appVer">v84</span></span>
 </div></footer>
 
 <div class="fabs" id="fab"><button class="fab-st" id="fabStats" hidden>📊 สถิติผู้ใช้</button><button class="btn fab-live" data-act="live">▶ กดเพื่อเริ่มวิ่ง</button><button class="btn fab" data-act="openLog">＋ ส่งผลซ้อม</button></div>
@@ -4922,6 +4922,22 @@ function rpPreset(r, kind, T) {
     return { to, pace: kind === "neg" ? tp * (mid < km / 2 ? 1.015 : 0.985) : kind === "slow" && i === 0 ? tp + 10 : kind === "fade" ? tp * (mid < km / 2 ? 0.99 : 1.01) : tp }; });
   return rpFit(segs, T, kind === "slow" ? 1 : 0);
 }
+// แอพจัดแผนให้: เวลารวม = เป้าของนักวิ่ง · รูปแบบการกระจายเพซเลือกจากศักยภาพ (ผลซ้อม/VO2max/PB) + ความพร้อมความทนทาน
+function rpSmart(r, pr) {
+  const T = r.target, km = r.km, tp = T / km, ends = rpChunks(km), pot = pr && pr.day ? pr.day : 0, endu = pr ? pr.r1 : null;
+  const gap = pot ? T / pot - 1 : 0;              // < 0 = เป้าเร็วกว่าศักยภาพ
+  let mode, why;
+  if (!pot) { mode = "base"; why = "ยังไม่มีข้อมูลศักยภาพ จึงใช้หลักทั่วไป: ช่วงแรกช้ากว่าเพซเป้า ~5 วิ ไม่ให้ออกตัวแรงตามคนอื่น แล้ววิ่งเพซเท่า ๆ กันจนจบ"; }
+  else if (gap < -0.015) { mode = "safe"; why = `เป้า ${fmtTime(T)} เร็วกว่าศักยภาพที่คาด (${fmtTime(Math.round(pot / 30) * 30)}) — จัดแบบเก็บแรง: ช่วงแรกช้ากว่าเพซเป้า ~10 วิ ช่วงกลางคุมเพซนิ่ง เพื่อลดโอกาสหมดแรงช่วงท้าย`; }
+  else if (endu != null && endu < 0.8) { mode = "safe"; why = `ความพร้อมด้านความทนทาน (Long Run/ระยะต่อสัปดาห์) ยังไม่เต็มที่ — จัดแบบเก็บแรง: ช่วงแรกช้ากว่าเพซเป้า ~10 วิ แล้ววิ่งเพซเท่า ๆ กัน ไม่เร่งท้าย`; }
+  else if (gap > 0.03) { mode = "neg"; why = `เป้า ${fmtTime(T)} อยู่ในศักยภาพสบาย ๆ (คาดทำได้ ${fmtTime(Math.round(pot / 30) * 30)}) — จัดแบบครึ่งหลังเร็วกว่า (Negative split) ครึ่งแรกคุมไว้ ครึ่งหลังค่อยไล่`; }
+  else { mode = "base"; why = `เป้า ${fmtTime(T)} ใกล้เคียงศักยภาพที่คาด (${fmtTime(Math.round(pot / 30) * 30)}) — จัดแบบสม่ำเสมอ: ช่วงแรกช้ากว่าเพซเป้า ~5 วิ แล้ววิ่งเพซเท่า ๆ กันจนจบ`; }
+  let f = 0;
+  const segs = ends.map(to => { const x = ((f + to) / 2) / km; f = to;
+    const off = mode === "safe" ? (x < 0.12 ? 10 : 0) : mode === "neg" ? (x < 0.5 ? tp * 0.015 : -tp * 0.015) + (x < 0.12 ? 3 : 0) : (x < 0.12 ? 5 : 0);
+    return { to, pace: tp + off }; });
+  return { segs: rpFit(segs, T), why };
+}
 function rpClean(r, pl) {                     // จัดเรียง ตัดช่วงเพี้ยน ช่วงสุดท้ายจบที่ระยะแข่ง
   if (!r || !Array.isArray(pl)) return null;
   const s = pl.filter(x => x && x.to > 0 && x.pace >= 150 && x.pace <= 1200).map(x => ({ to: Math.min(+x.to, r.km), pace: Math.round(+x.pace * 10) / 10 })).sort((a, b) => a.to - b.to)
@@ -4946,8 +4962,8 @@ function racePlanSheet(id) {
     <div class="tiny mut" style="margin:4px 0 10px">ตั้งได้ว่าแต่ละช่วงกิโลจะวิ่งเพซเท่าไร แล้วกด ⌚ ส่งไปนาฬิกา ในนัดวันแข่ง — นาฬิกาจะบอกเพซเป้าทีละช่วง สั่นเตือนเมื่อเร็ว/ช้าเกิน และสั่นตอนเปลี่ยนช่วง</div>
     <div class="flabel">เริ่มจากแบบสำเร็จรูป</div>
     <div class="lv-chips" style="margin-bottom:10px"><button type="button" class="lv-chip" data-rp="even">⚖️ เท่ากันทุกช่วง</button><button type="button" class="lv-chip" data-rp="neg">🚀 ครึ่งหลังเร็วกว่า</button><button type="button" class="lv-chip" data-rp="slow">🐢 ช่วงแรกช้า 10 วิ</button><button type="button" class="lv-chip" data-rp="fade">🔋 ครึ่งแรกเร็ว</button></div>
-    <button type="button" class="btn ghost block" data-rp="pot" style="margin:-2px 0 6px;text-align:left">💪 ให้แอพทำแผนตามศักยภาพการซ้อมของฉัน${potT ? ` — คาดจบ <b>${fmtTime(potT)}</b>` : ""}</button>
-    <div class="tiny mut rp-pot" style="margin:0 0 10px">${potT ? `คาดจากผลซ้อม/VO2max/PB และระยะ Long Run + ระยะต่อสัปดาห์ (ถ้าซ้อมตามแผนถึงวันแข่ง) ช่วงที่น่าจะทำได้ ${fmtTime(Math.round(pr.lo / 30) * 30)}–${fmtTime(Math.round(pr.hi / 30) * 30)} · แผนจะออกตัวช้ากว่านิดหน่อยเพื่อเก็บแรงไว้ช่วงท้าย` : "ยังคาดศักยภาพไม่ได้ — ส่งผลซ้อม (เทมโป้/อินเทอร์วัล/แข่ง) ใส่ PB หรือ VO2max จาก Garmin ในแท็บ ฉัน ก่อน"}</div>
+    <button type="button" class="btn ghost block" data-rp="smart" style="margin:-2px 0 6px;text-align:left">🤖 ให้แอพจัดแผนให้ — ตามเป้า ${fmtTime(r.target)} + ศักยภาพการซ้อมของฉัน</button>
+    <div class="tiny mut rp-why" style="margin:0 0 10px">${potT ? `💪 ศักยภาพที่คาดวันแข่ง ${fmtTime(potT)} (ช่วง ${fmtTime(Math.round(pr.lo / 30) * 30)}–${fmtTime(Math.round(pr.hi / 30) * 30)}) จากผลซ้อม/VO2max/PB + Long Run และระยะต่อสัปดาห์ — แอพใช้ดูว่าเป้าตึงแค่ไหน แล้วเลือกวิธีกระจายเพซให้` : "ยังไม่มีข้อมูลศักยภาพ (ส่งผลซ้อมเทมโป้/อินเทอร์วัล/แข่ง ใส่ PB หรือ VO2max ในแท็บ ฉัน) — แอพจะจัดแผนตามหลักทั่วไปให้ก่อน"}</div>
     <div class="rp-row rp-h tiny mut"><span>ช่วง</span><span>ถึง กม.</span><span>เพซ /กม.</span><span>เวลาช่วง · สะสม</span><span></span></div>
     <div id="rpRows">${rowsHtml()}</div>
     <div class="row" style="gap:8px;margin:8px 0"><button type="button" class="btn ghost sm" data-rp="add">＋ แบ่งช่วงเพิ่ม</button><button type="button" class="btn ghost sm" data-rp="fit">🎯 ปรับให้ตรงเวลาเป้า</button></div>
@@ -4971,7 +4987,7 @@ function racePlanSheet(id) {
     box.addEventListener("click", e => {
       const b = e.target.closest("[data-rp]"); if (!b) return; const a = b.dataset.rp, cur = sum();
       if (["even", "neg", "slow", "fade"].includes(a)) { segs = rpPreset(r, a); return redraw(); }
-      if (a === "pot") { if (!potT) return toast("ยังไม่มีข้อมูลซ้อมพอให้คาดศักยภาพ"); segs = rpPreset(r, "slow", potT); return redraw(); }
+      if (a === "smart") { const sm = rpSmart(r, pr); segs = sm.segs; redraw(); box.querySelector(".rp-why").innerHTML = "🤖 " + esc(sm.why); return; }
       if (!cur && a !== "del" && a !== "clear") return toast("แก้ช่องที่ขึ้น “ตรวจค่า” ก่อน");
       if (cur) segs = cur;
       if (a === "del") { segs = read(); segs.splice(+b.dataset.i, 1); if (segs.length) segs[segs.length - 1].to = r.km; return redraw(); }
